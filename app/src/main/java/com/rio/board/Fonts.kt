@@ -103,6 +103,27 @@ object Fonts {
 
     val names: List<String> = styles.map { it.name }
 
+    // ---------- fancy English words (𝘈͞𝘉̶𝘏̶𝘐): one random font + small marks on some letters ----------
+    private val fancyFonts: List<Int> = listOf(
+        "Italic", "Sans bold italic", "Script", "Gothic", "Serif bold italic", "Double-struck",
+        "Bold", "Script light", "Serif italic", "Fraktur", "Cool", "Small caps"
+    ).map { names.indexOf(it) }.filter { it > 0 }
+
+    private val letterMarks = listOf("\u035E", "\u0336", "\u035F", "\u035C", "\u0337", "\u0361", "\u0334")
+    private val fancyRnd = java.util.Random()
+
+    /** A plain English word in a random fancy font, with a small mark on some letters. */
+    fun fancy(word: String): String {
+        if (fancyFonts.isEmpty()) return word
+        val f = fancyFonts[fancyRnd.nextInt(fancyFonts.size)]
+        val sb = StringBuilder()
+        for (ch in word) {
+            sb.append(convert(ch, f))
+            if (ch.isLetter() && fancyRnd.nextInt(100) < 45) sb.append(letterMarks[fancyRnd.nextInt(letterMarks.size)])
+        }
+        return sb.toString()
+    }
+
     fun convert(c: Char, style: Int): String {
         if (style <= 0 || style >= styles.size) return c.toString()
         return styles[style].apply(c)

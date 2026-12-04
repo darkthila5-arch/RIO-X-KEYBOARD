@@ -254,6 +254,7 @@ class RioBoardService : InputMethodService() {
     private var emojiSug = true       // emoji next to a fully typed word
     private var styleSug = true       // decorated versions of the word being typed (RIO TAIL choices in the bar)
     private var styleSugs: List<String> = emptyList()
+    private var styleSugTails: Map<String, String> = emptyMap()   // variant -> the tail part of it
     private var styleSugFor = ""      // the word styleSugs were made for (so they don't reshuffle on every redraw)
     private var lastSpaceMs = 0L
     private var undoCorr: Pair<String, String>? = null   // (corrected+separator, what was typed)
@@ -3802,9 +3803,22 @@ class RioBoardService : InputMethodService() {
         if (prefix.isEmpty() || !RioStyles.endsWord(prefix)) { styleSugFor = ""; return emptyList() }
         if (prefix == styleSugFor && styleSugs.isNotEmpty()) return styleSugs
         val out = ArrayList<String>()
-        repeat(4) { out.add(prefix + RioStyles.makeTail(RioStyles.TAIL + "{r}", false)) }
-        rioList.filter { RioStyles.isTail(it) && !it.contains("{r}") }.shuffled().take(4)
-            .forEach { out.add(prefix + RioStyles.makeTail(it, false)) }
+        val tails = HashMap<String, String>()
+        fun add(v: String, tail: String) {
+            if (v !in tails) { out.add(v); tails[v] = tail }
+        }
+        val latin = prefix.all { it.code < 128 }
+        if (latin) {                                   // English: fancy letters (𝘈͞𝘉̶𝘏̶𝘐) with and without a tail
+            repeat(3) { val t = RioStyles.cluster(); add(Fonts.fancy(prefix) + t, t) }
+            repeat(2) { add(Fonts.fancy(prefix), "") }
+        }
+        repeat(if (latin) 2 else 4) {
+            val t = RioStyles.makeTail(RioStyles.TAIL + "{r}", false)
+            add(prefix + t, t)
+        }
+        rioList.filter { RioStyles.isTail(it) && !it.contains("{r}") }.shuffled().take(if (latin) 2 else 4)
+            .forEach { val t = RioStyles.makeTail(it, false); add(prefix + t, t) }
+        styleSugTails = tails
         styleSugFor = prefix
         return out
     }
@@ -3814,14 +3828,13 @@ class RioBoardService : InputMethodService() {
         val ic = currentInputConnection ?: return
         flushSinglish()
         val prefix = currentPrefix()
-        if (prefix.isEmpty() || !v.startsWith(prefix)) return
-        val tail = v.substring(prefix.length)
+        if (prefix.isEmpty() || prefix != styleSugFor) return
         val prev = prevWordBefore(prefix.length)
         ic.beginBatchEdit()
         ic.deleteSurroundingText(prefix.length, 0)
         ic.commitText("$v ", 1)
         ic.endBatchEdit()
-        RioStyles.remember(tail)
+        styleSugTails[v]?.let { if (it.isNotEmpty()) RioStyles.remember(it) }
         learn(prefix)
         if (prev != null) learnBigram(prev, prefix.lowercase())
         swipeCommitted = null
@@ -4616,13 +4629,9 @@ class RioBoardService : InputMethodService() {
         if (before.isNullOrEmpty()) {
             sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         } else {
-            // emoji and styled letters are 2 UTF-16 units: delete them whole
-            val n = if (before.length >= 2 &&
-                Character.isLowSurrogate(before[before.length - 1]) &&
-                Character.isHighSurrogate(before[before.length - 2])
-            ) 2
-            else if (before.length >= 2 && before[before.length - 1] in '\u0300'..'\u036F') 2  // letter + combining mark (strikethrough, underline ...)
-            else 1
+            // emoji and styled letters are 2 UTF-16 units, and a letter takes its combining marks with it
+            val b12 = ic.getTextBeforeCursor(12, 0)?.toString() ?: before.toString()
+            val n = RioStyles.lastUnitLength(b12)
             ic.deleteSurroundingText(n, 0)
         }
     }

@@ -55,7 +55,7 @@ object RioStyles {
     private fun mark(): String = marks[rnd.nextInt(marks.size)]
 
     /** e.g. ⃝꙲⃞⃢ཽ🍒⃞🍊  or  ⃝҉💐⃟💐 : 1-3 marks, an emoji, then 1-2 times (mark + emoji). */
-    private fun cluster(): String {
+    fun cluster(): String {
         val sb = StringBuilder()
         repeat(1 + rnd.nextInt(3)) { sb.append(mark()) }
         sb.append(emoji())
@@ -135,6 +135,26 @@ object RioStyles {
         var best = 0
         for (t in recent) if (t.length > best && before.endsWith(t)) best = t.length
         return best
+    }
+
+    /** Marks that stick to the letter before them (fancy letters, enclosing marks). */
+    private fun isStickyMark(cp: Int): Boolean =
+        cp in 0x0300..0x036F || cp in 0x20D0..0x20FF || cp in 0xA670..0xA672 || cp == 0x0489 || cp == 0x0F7D
+
+    /** How many UTF-16 units one backspace removes at the end of [s]: a letter together with the marks on it. */
+    fun lastUnitLength(s: String): Int {
+        if (s.isEmpty()) return 1
+        var k = s.length
+        var marks = false
+        while (k > 0) {
+            val cp = s.codePointBefore(k)
+            if (!isStickyMark(cp)) break
+            k -= Character.charCount(cp)
+            marks = true
+        }
+        if (k > 0) k -= Character.charCount(s.codePointBefore(k))
+        else if (!marks) return 1
+        return s.length - k
     }
 
     /** True if [c] can carry a tail: the end of a word (letter, digit, Sinhala sign). */
