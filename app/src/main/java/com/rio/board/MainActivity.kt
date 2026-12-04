@@ -493,6 +493,14 @@ class MainActivity : Activity() {
 
         // ----- RIO styles -----
         styleList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val styleSw = Switch(this).apply {
+            text = "Show style choices in the suggestion bar while I type"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            isChecked = prefs.getBoolean("stylesug", true)
+            layoutParams = lp(top = 6)
+            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("stylesug", on).apply() }
+        }
         val styleEt = field("Your style, e.g. 《💗🍓🎧─⬣   or   tail:─⌈{e}{e}⌉》")
         val styles = card(
             title("\u2728  RIO STYLES"),
@@ -500,9 +508,10 @@ class MainActivity : Activity() {
                 "A style is put in front of every word you type. Pick one with the Aa button in the keyboard toolbar. " +
                     "Write or paste your own decoration below and it becomes the next RIO STYLE. " +
                     "Start it with tail: to put it AFTER the word instead, e.g. tail:─⌈🎈⭐💗⌉》  " +
-                    "(use {e} for a different random emoji on every word, e.g. tail:─⌈{e}{e}{e}⌉》)."
+                    "(use {e} for a different random emoji on every word, e.g. tail:─⌈{e}{e}{e}⌉》, " +
+                    "or tail:{r} for a random mark + emoji style on every word)."
             ),
-            styleList, styleEt,
+            styleSw, styleList, styleEt,
             btn("Add RIO STYLE") {
                 val v = styleEt.text.toString().trim()
                 if (v.isEmpty() || v.length > RioStyles.MAX_LEN) {

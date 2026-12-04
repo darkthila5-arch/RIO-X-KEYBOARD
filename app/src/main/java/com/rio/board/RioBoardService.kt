@@ -252,6 +252,9 @@ class RioBoardService : InputMethodService() {
     private var soundLevel = 0        // 0 off, 1 low, 2 medium, 3 high
     private var autoCap = true        // capital after . ? ! and "  " -> ". "
     private var emojiSug = true       // emoji next to a fully typed word
+    private var styleSug = true       // decorated versions of the word being typed (RIO TAIL choices in the bar)
+    private var styleSugs: List<String> = emptyList()
+    private var styleSugFor = ""      // the word styleSugs were made for (so they don't reshuffle on every redraw)
     private var lastSpaceMs = 0L
     private var undoCorr: Pair<String, String>? = null   // (corrected+separator, what was typed)
     private var swipeCommitted: String? = null
@@ -375,6 +378,7 @@ class RioBoardService : InputMethodService() {
         IconView.neo = prefs.getBoolean("neoicons", true)
         autoCap = prefs.getBoolean("autocap", true)
         emojiSug = prefs.getBoolean("emojisug", true)
+        styleSug = prefs.getBoolean("stylesug", true)
         snips = Snips.load(prefs)
         loadRioStyles()
         videoName = prefs.getString("vbg", null)
@@ -791,7 +795,7 @@ class RioBoardService : InputMethodService() {
         if (!::barHolder.isInitialized) return
         barHolder.removeAllViews()
         val msg = barMsg
-        val showSug = msg == null && suggestions.isNotEmpty() && panel == Panel.NONE && !toolsPinned
+        val showSug = msg == null && (suggestions.isNotEmpty() || styleSugs.isNotEmpty()) && panel == Panel.NONE && !toolsPinned
         val bar = if (msg != null) messageStrip(msg) else if (showSug) suggestionStrip() else toolbar()
         barHolder.addView(bar)
         if (showSug != lastShowSug) {            // soft cross-fade only when the bar changes kind
@@ -1195,6 +1199,50 @@ class RioBoardService : InputMethodService() {
             setMargins(dp(2), dp(2), dp(2), dp(2))
         }
         r.addView(tools)
+        if (styleSugs.isNotEmpty()) {
+            // word choices, then the same word in different RIO styles (scroll sideways)
+            val scroll = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            }
+            val inner = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+            fun chip(text: String, bold: Boolean, onTap: () -> Unit) {
+                inner.addView(TextView(this).apply {
+                    this.text = text
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    setTextColor(th.text)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                    if (bold) typeface = Typeface.DEFAULT_BOLD
+                    minWidth = dp(70)
+                    setPadding(dp(12), 0, dp(12), 0)
+                    background = flatBg()
+                    isClickable = true
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                        setMargins(dp(2), dp(2), dp(2), dp(2))
+                    }
+                    setOnClickListener {
+                        feedback(it)
+                        onTap()
+                    }
+                })
+            }
+            suggestions.forEachIndexed { i, w -> chip(w, i == 0) { pickSuggestion(w) } }
+            if (suggestions.isNotEmpty()) {
+                inner.addView(View(this).apply {
+                    setBackgroundColor(th.special)
+                    layoutParams = LinearLayout.LayoutParams(dp(1), dp(22))
+                })
+            }
+            styleSugs.forEach { v -> chip(v, false) { pickStyled(v) } }
+            scroll.addView(inner)
+            r.addView(scroll)
+            return r
+        }
         suggestions.forEachIndexed { i, w ->
             if (i > 0) {
                 r.addView(View(this).apply {
@@ -2427,6 +2475,14 @@ class RioBoardService : InputMethodService() {
         box.addView(chipRow(listOf("On", "Off"), if (emojiSug) 0 else 1) {
             emojiSug = it == 0
             prefs.edit().putBoolean("emojisug", emojiSug).apply()
+        })
+        box.addView(settingLabel("Style suggestions (word + decoration choices while typing)"))
+        box.addView(chipRow(listOf("On", "Off"), if (styleSug) 0 else 1) {
+            styleSug = it == 0
+            prefs.edit().putBoolean("stylesug", styleSug).apply()
+            styleSugs = emptyList()
+            styleSugFor = ""
+            updateSuggestions()
         })
         box.addView(settingLabel("Backup learned words and shortcuts"))
         box.addView(chipRow(listOf("Copy backup", "Restore from clipboard"), -1) {
@@ -3731,14 +3787,56 @@ class RioBoardService : InputMethodService() {
     private fun updateSuggestions() {
         if (!::barHolder.isInitialized) return
         val list = computeSuggestions()
-        if (list != suggestions) {
+        val ss = computeStyleSugs()
+        if (list != suggestions || ss != styleSugs) {
             suggestions = list
+            styleSugs = ss
             if (panel == Panel.NONE) refreshBar()
         }
     }
 
+    /** The word being typed, shown in different decorations (like Teddy Keyboard). Tap one to use it. */
+    private fun computeStyleSugs(): List<String> {
+        if (!styleSug || fontStyle != 0 || passwordField) { styleSugFor = ""; return emptyList() }
+        val prefix = currentPrefix()
+        if (prefix.isEmpty() || !RioStyles.endsWord(prefix)) { styleSugFor = ""; return emptyList() }
+        if (prefix == styleSugFor && styleSugs.isNotEmpty()) return styleSugs
+        val out = ArrayList<String>()
+        repeat(4) { out.add(prefix + RioStyles.makeTail(RioStyles.TAIL + "{r}", false)) }
+        rioList.filter { RioStyles.isTail(it) && !it.contains("{r}") }.shuffled().take(4)
+            .forEach { out.add(prefix + RioStyles.makeTail(it, false)) }
+        styleSugFor = prefix
+        return out
+    }
+
+    /** A decorated version of the typed word was tapped: replace the word with it + a space. */
+    private fun pickStyled(v: String) {
+        val ic = currentInputConnection ?: return
+        flushSinglish()
+        val prefix = currentPrefix()
+        if (prefix.isEmpty() || !v.startsWith(prefix)) return
+        val tail = v.substring(prefix.length)
+        val prev = prevWordBefore(prefix.length)
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(prefix.length, 0)
+        ic.commitText("$v ", 1)
+        ic.endBatchEdit()
+        RioStyles.remember(tail)
+        learn(prefix)
+        if (prev != null) learnBigram(prev, prefix.lowercase())
+        swipeCommitted = null
+        undoCorr = null
+        styleSugs = emptyList()
+        styleSugFor = ""
+        suggestions = emptyList()
+        refreshBar()
+        if (::snow.isInitialized) snow.burst()
+    }
+
     private fun pickSuggestion(word: String) {
         val ic = currentInputConnection ?: return
+        styleSugs = emptyList()
+        styleSugFor = ""
         // an alternative for a word that was just swipe-typed replaces that word
         val sc = swipeCommitted
         if (sc != null) {
@@ -4486,6 +4584,15 @@ class RioBoardService : InputMethodService() {
         if (!sel.isNullOrEmpty()) {
             ic.commitText("", 1)
             return
+        }
+        // a tail made by RIO TAIL / the style suggestions is removed in one tap
+        run {
+            val tb = ic.getTextBeforeCursor(RioStyles.MAX_LEN + 50, 0)?.toString() ?: ""
+            val n = RioStyles.recentTailLength(tb)
+            if (n > 0) {
+                ic.deleteSurroundingText(n, 0)
+                return
+            }
         }
         // a RIO STYLE decoration is removed in one tap
         if (rioStyle in rioList.indices) {
