@@ -3771,7 +3771,7 @@ class RioBoardService : InputMethodService() {
         val prev = prevWordBefore(prefix.length)
         ic.beginBatchEdit()
         ic.deleteSurroundingText(prefix.length, 0)
-        ic.commitText("$word ", 1)
+        ic.commitText(word + (tailFor(word) ?: "") + " ", 1)
         ic.endBatchEdit()
         learn(word)
         if (prev != null) learnBigram(prev, word)
@@ -4414,14 +4414,16 @@ class RioBoardService : InputMethodService() {
                 if (fixed != null) {
                     val typed = Singlish.convert(raw)
                     val prev = prevWordBefore(typed.length)
+                    val tl = if (s == " ") tailFor(fixed) else null
                     ic.beginBatchEdit()
                     ic.commitText(fixed, 1)
+                    if (tl != null) ic.commitText(tl, 1)
                     ic.commitText(s, 1)
                     ic.endBatchEdit()
                     sbuf.clear()
                     learn(fixed)
                     if (prev != null) learnBigram(prev, fixed)
-                    undoCorr = Pair(fixed + s, typed)
+                    undoCorr = Pair(fixed + (tl ?: "") + s, typed)
                     if (::snow.isInitialized) snow.burst()
                     return
                 }
@@ -4443,6 +4445,11 @@ class RioBoardService : InputMethodService() {
                 val prev = prevWordBefore(w.length)
                 if (prev != null) learnBigram(prev, w)
             }
+        }
+        if (s == " " && ic != null) {
+            // RIO TAIL style: decoration right after the word that was just typed
+            val tl = tailFor(ic.getTextBeforeCursor(8, 0)?.toString() ?: "")
+            if (tl != null) ic.commitText(tl, 1)
         }
         ic?.commitText(s, 1)
         if (s == " ") lastSpaceMs = SystemClock.uptimeMillis()
@@ -4483,10 +4490,19 @@ class RioBoardService : InputMethodService() {
         // a RIO STYLE decoration is removed in one tap
         if (rioStyle in rioList.indices) {
             val deco = rioList[rioStyle]
-            val b = ic.getTextBeforeCursor(deco.length, 0)
-            if (b != null && b.toString() == deco) {
-                ic.deleteSurroundingText(deco.length, 0)
-                return
+            if (RioStyles.isTail(deco)) {
+                val tb = ic.getTextBeforeCursor(RioStyles.MAX_LEN + 50, 0)?.toString() ?: ""
+                val n = RioStyles.tailLength(deco, tb)
+                if (n > 0) {
+                    ic.deleteSurroundingText(n, 0)
+                    return
+                }
+            } else {
+                val b = ic.getTextBeforeCursor(deco.length, 0)
+                if (b != null && b.toString() == deco) {
+                    ic.deleteSurroundingText(deco.length, 0)
+                    return
+                }
             }
         }
         val before = ic.getTextBeforeCursor(2, 0)
@@ -4589,9 +4605,23 @@ class RioBoardService : InputMethodService() {
         RioStyles.select(prefs, rioStyle)
     }
 
+    /** TAIL style: the decoration to put right after [text] (a word, or text that ends with one). null = none. */
+    private fun tailFor(text: String): String? {
+        if (rioStyle !in rioList.indices || passwordField || text.isEmpty()) return null
+        val st = rioList[rioStyle]
+        if (!RioStyles.isTail(st)) return null
+        val cp = text.codePointBefore(text.length)
+        val t = Character.getType(cp)
+        val ok = Character.isLetterOrDigit(cp) ||
+            t == Character.NON_SPACING_MARK.toInt() ||          // Sinhala al-lakuna etc.
+            t == Character.COMBINING_SPACING_MARK.toInt()       // Sinhala vowel signs
+        return if (ok) RioStyles.makeTail(st) else null
+    }
+
     /** Puts the active RIO STYLE decoration in front of a word that is just starting. */
     private fun decorateWordStart(first: String) {
         if (rioStyle !in rioList.indices || first.isEmpty()) return
+        if (RioStyles.isTail(rioList[rioStyle])) return          // tail styles go after the word
         if (!Character.isLetterOrDigit(first.codePointAt(0))) return
         val ic = currentInputConnection ?: return
         val deco = rioList[rioStyle]
@@ -5078,9 +5108,9 @@ class RioBoardService : InputMethodService() {
         })
         list.addView(styleRow("Off", "", rioStyle < 0) { setRioStyle(-1) })
         rioList.forEachIndexed { i, deco ->
-            list.addView(styleRow(RioStyles.name(i), deco + "hello " + deco + "world", i == rioStyle) { setRioStyle(i) })
+            list.addView(styleRow(RioStyles.name(i, deco), RioStyles.preview(deco), i == rioStyle) { setRioStyle(i) })
         }
-        list.addView(hintText("A style goes in front of every word you type. Add your own in the RIO BOARD app."))
+        list.addView(hintText("A style goes in front of every word you type (TAIL styles go after it). Add your own in the RIO BOARD app."))
         root.addView(panelBody(list))
     }
 
