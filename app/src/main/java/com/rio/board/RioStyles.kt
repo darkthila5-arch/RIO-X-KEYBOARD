@@ -34,7 +34,7 @@ object RioStyles {
 
     private val pool = listOf(
         "💗", "💖", "💕", "💞", "🎀", "🍒", "🍓", "🍇", "🍭", "🍩", "🍪", "🧸", "🦋", "🌸", "🌷", "🌼",
-        "⭐", "🌟", "✨", "💫", "🎈", "🎧", "💎", "🌙", "🍀", "🐰", "🐼", "🐻", "🍑", "🍰", "🧁", "🫧"
+        "⭐", "🌟", "✨", "💫", "🎈", "🎧", "💎", "🌙", "🍀", "🐰", "🐼", "🐻", "🍑", "🍰", "🧁", "🌈"
     )
 
     // enclosing / combining marks that wrap the emoji next to them (the "video look")

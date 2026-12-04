@@ -199,6 +199,15 @@ class RioBoardService : InputMethodService() {
         "🚀" to ("⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🏸 🥅 🏒 🏑 🏏 ⛳ 🏹 🎣 🥊 🥋 ⛸️ 🎿 🏂 🏋️ 🤸 🤺 🤾 🏌️ 🏇 🏊 🚴 🏆 🥇 🥈 🥉 🏅 🎖️ 🎗️ 🎫 🎟️ 🎪 🎭 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🎷 🎺 🎸 🎻 🎲 🎯 🎳 🎮 🎰 🧩 🚗 🚕 🚙 🚌 🚎 🏎️ 🚓 🚑 🚒 🚐 🚚 🚛 🚜 🏍️ 🚲 🛴 🚨 🚔 🚍 🚘 🚖 🚡 🚠 🚟 🚃 🚋 🚞 🚝 🚄 🚅 🚈 🚂 🚆 🚇 🚊 🚉 ✈️ 🛫 🛬 🚁 🚀 🛸 🛰️ 🚢 ⛵ 🚤 🛥️ ⚓ 🗺️ 🗽 🗼 🏰 🏯 🏟️ 🎡 🎢 🎠 ⛲ ⛱️ 🏖️ 🏝️ 🏜️ 🌋 ⛰️ 🏔️ 🏕️ 🏠 🏡 🏢 🏥 🏦 🏨 🏪 🏫 ⛪ 🕌 🕍 ⛩️ 🌃 🌆 🌇 🌉").split(" "),
         "💡" to ("⌚ 📱 📲 💻 ⌨️ 🖥️ 🖨️ 🖱️ 💽 💾 💿 📀 📷 📸 📹 🎥 📽️ 📞 ☎️ 📟 📠 📺 📻 🎙️ ⏰ ⏱️ ⏲️ 🕰️ ⌛ ⏳ 📡 🔋 🔌 💡 🔦 🕯️ 🗑️ 💸 💵 💴 💶 💷 💰 💳 💎 ⚖️ 🔧 🔨 ⚒️ 🛠️ ⛏️ 🔩 ⚙️ 🔫 💣 🔪 🗡️ 🛡️ 🚬 ⚰️ 🔮 📿 🔭 🔬 💊 💉 🌡️ 🚽 🚿 🛁 🔑 🗝️ 🚪 🛋️ 🛏️ 🧸 🖼️ 🛍️ 🛒 🎁 🎈 🎏 🎀 🎊 🎉 🎎 🏮 ✉️ 📩 📨 📧 📦 📫 📮 📝 📁 📂 📅 📆 📈 📉 📊 📋 📌 📍 📎 🖇️ 📏 📐 ✂️ 🗃️ 🗄️ 🔒 🔓 🔏 🔐 📚 📖 📕 📗 📘 📙 📓 📔 📒 📃 📜 📄 📰 🔖 🏷️ ✏️ ✒️ 🖊️ 🖋️ 🖌️ 🖍️ 🔍 🔎").split(" "),
         "🚩" to ("🇱🇰 🇮🇳 🇵🇰 🇧🇩 🇳🇵 🇲🇻 🇧🇹 🇦🇫 🇨🇳 🇯🇵 🇰🇷 🇹🇭 🇸🇬 🇲🇾 🇮🇩 🇵🇭 🇻🇳 🇦🇪 🇸🇦 🇶🇦 🇰🇼 🇴🇲 🇧🇭 🇮🇷 🇮🇶 🇹🇷 🇮🇱 🇪🇬 🇿🇦 🇳🇬 🇰🇪 🇬🇧 🇮🇪 🇫🇷 🇩🇪 🇮🇹 🇪🇸 🇵🇹 🇳🇱 🇧🇪 🇨🇭 🇦🇹 🇸🇪 🇳🇴 🇩🇰 🇫🇮 🇵🇱 🇷🇺 🇺🇦 🇬🇷 🇺🇸 🇨🇦 🇲🇽 🇧🇷 🇦🇷 🇨🇴 🇨🇱 🇦🇺 🇳🇿 🇪🇺 🇺🇳 🏳️ 🏴 🏁 🚩 🏳️‍🌈").split(" ")
+        ,
+        "🧸" to ("🧸 🎀 🌸 💮 🏵️ 🌺 🌷 🌼 🌻 🦋 🐰 🐻 🐼 🐨 🐥 🐣 🦄 🍓 🍒 🍑 🍭 🍬 🍡 🧁 🍰 🍩 🍪 ☁️ 🌈 ✨ 💫 ⭐ 🌟 💖 💗 💞 💕 💘 💝 🎈 🎁 🍼 💎 👑 💄 🌙 🍀 🪁 🐾 🍼").split(" "),
+        "💖" to ("❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 💌 💋 😍 🥰 😘 😻 😽 💑 💏 🌹 🥀 💐 🍫 🧸 🎁 💍 💎 🕊️ ♥️ ✨ 🔥 😳 🥺 😚 😙 🤗").split(" "),
+        "🎉" to ("🎉 🎊 🥳 🎈 🎂 🍰 🧁 🎁 🎀 🎆 🎇 ✨ 🧨 🎄 🎃 🎅 🤶 🎍 🎋 🎏 🎐 🎎 🪔 🏮 🥂 🍾 🍻 🥇 🏆 🎖️ 🎤 🎶 🕺 💃 👏 🙌 🤩 🎯 🎡 🎢 🎠 🎪").split(" "),
+        "🎧" to ("🎵 🎶 🎼 🎤 🎧 📻 🎙️ 🎚️ 🎛️ 🎹 🥁 🎷 🎺 🎸 🎻 🔊 🔔 📣 🎬 🎞️ 📽️ 🎮 🕹️ 🎲 🎯 🎳 🎰 🧩 ♟️ 🎭 🎨 🖼️ 🎪 🃏 🀄 🎴").split(" "),
+        "🌙" to ("🌞 🌝 🌛 🌜 🌚 🌕 🌖 🌗 🌘 🌑 🌒 🌓 🌔 🌙 ⭐ 🌟 ✨ 💫 ☄️ 🪐 🌌 🌠 🌈 ☀️ 🌤️ ⛅ 🌥️ ☁️ 🌦️ 🌧️ ⛈️ 🌩️ 🌨️ ❄️ ☃️ ⛄ 🌬️ 💨 🌪️ 🌫️ 🌊 💧 💦 ☔ ⚡ 🔥 🌋 🏔️ ⛰️ 🌅 🌄 🌇 🌆 🌃 🌉").split(" "),
+        "🇱🇰" to ("🇱🇰 🐘 🥥 🌴 🍛 🍚 🍌 🍍 🥭 🌶️ 🍵 ☕ 🏏 🛺 🚂 🚌 🏖️ 🏝️ 🌊 ⛰️ 🛕 ☸️ 🙏 🕉️ ☪️ ✝️ 🌺 🦚 🐆 🐒 🦜 🐢 🐟 🦀 🎆 🪔 🌞 🌧️ ⛈️ 🌈").split(" "),
+        "✿" to ("✿ ❀ ❁ ✾ ❃ ❋ ✧ ✦ ✩ ✪ ✫ ✬ ✭ ✮ ✯ ★ ☆ ♡ ♥ ❥ ❣ ღ ♪ ♫ ♬ ☾ ☽ ☁ ☂ ☃ ☺ ☻ ♔ ♕ ♚ ♛ ⚘ ❦ ❧ ➳ ➵ ➶ ➷ ➸ ✈ ✉ ☎ ✂ ♠ ♣ ♢ ♤ ♧ ˏ ˋ ° ˚ ⋆ ｡ ･ ﾟ ꒰ ꒱ ʚ ɞ ᵔ ᴗ ˃ ˂ ᵕ ◡ ◠ ︶ ︵ ⊹ ⁎ ∗ ⁺ ₊").split(" "),
+        "《" to ("《 》 〈 〉 「 」 『 』 【 】 〔 〕 ⌈ ⌉ ⌊ ⌋ ⟦ ⟧ ❮ ❯ « » ‹ › ┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼ ─ ━ │ ┃ ═ ║ ╔ ╗ ╚ ╝ ⬣ ⬡ ◈ ◇ ◆ ◉ ○ ● ◎ ▪ ▫ ■ □ ▲ △ ▶ ▷ ▸ ➤ ➜ ⟡ ※ ≋ ≈ ∞ ⋯ ⋮ ‿ ⁀ ⏝ ⏜ ︷ ︸").split(" ")
     )
     private var emojiCat = 0
 
@@ -1631,7 +1640,22 @@ class RioBoardService : InputMethodService() {
     // ----- emoji panel (built-in tabs + emoji / sticker packs from the admin) -----
     private class EmojiTab(val icon: String, val emojis: List<String>, val pack: RemoteConfig.Pack?)
 
+    private fun recentEmojis(): List<String> =
+        (prefs.getString("emoji_recent", "") ?: "").split(" ").filter { it.isNotEmpty() }
+
+    private fun addRecentEmoji(e: String) {
+        if (passwordField || e.isBlank()) return
+        val list = ArrayList<String>()
+        list.add(e)
+        recentEmojis().forEach { if (it != e && list.size < 32) list.add(it) }
+        prefs.edit().putString("emoji_recent", list.joinToString(" ")).apply()
+    }
+
+    private val emojiGridCache = HashMap<Int, View>()
+    private var emojiToken = 0
+
     private fun emojiTabs(): List<EmojiTab> =
+        listOf(EmojiTab("\uD83D\uDD58", recentEmojis(), null)) +          // 🕘 recent
         emojiCats.map { EmojiTab(it.first, it.second, null) } +
             remoteCfg.packs.take(4).map { EmojiTab(it.icon, if (it.type == "emoji") it.items else emptyList(), it) }
 
@@ -1703,40 +1727,17 @@ class RioBoardService : InputMethodService() {
         return col
     }
 
-    private fun renderEmoji() {
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(keyH))
-        }
-        header.addView(backButton())
-        val tabs = emojiTabs()
-        if (emojiCat >= tabs.size) emojiCat = 0
-        tabs.forEachIndexed { i, cat ->
-            header.addView(TextView(this).apply {
-                text = cat.icon
-                gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-                background = roundBg(if (i == emojiCat) th.accent else Color.TRANSPARENT, 12)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply {
-                    setMargins(dp(3), dp(5), dp(3), dp(5))
-                }
-                setOnClickListener {
-                    feedback(it)
-                    emojiCat = i
-                    render()
-                }
-            })
-        }
-        root.addView(header)
-
+    /** One category's grid of emoji. Built once and reused, so switching tabs is instant. */
+    private fun buildEmojiGrid(tab: EmojiTab, cellBg: Drawable.ConstantState?): View {
         val grid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(2), dp(2), dp(2), dp(8))
         }
-        val curTab = tabs[emojiCat]
-        curTab.pack?.let { p -> if (p.type == "sticker") grid.addView(stickerPackGrid(p)) }
-        curTab.emojis.chunked(8).forEach { items ->
+        tab.pack?.let { p -> if (p.type == "sticker") grid.addView(stickerPackGrid(p)) }
+        if (tab.emojis.isEmpty() && tab.pack == null) {
+            grid.addView(hintText("Emojis you use will show up here"))
+        }
+        tab.emojis.chunked(8).forEach { items ->
             val r = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
@@ -1746,12 +1747,13 @@ class RioBoardService : InputMethodService() {
                     text = e
                     gravity = Gravity.CENTER
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-                    background = flatBg()
+                    background = cellBg?.newDrawable() ?: flatBg()
                     isClickable = true
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
                     setOnClickListener {
                         feedback(it)
                         type(e)
+                        addRecentEmoji(e)
                     }
                 })
             }
@@ -1760,7 +1762,98 @@ class RioBoardService : InputMethodService() {
             }
             grid.addView(r)
         }
-        root.addView(panelBody(grid))
+        return grid
+    }
+
+    private fun renderEmoji() {
+        val token = ++emojiToken
+        emojiGridCache.clear()
+        val tabs = emojiTabs()
+        if (emojiCat >= tabs.size) emojiCat = 1.coerceAtMost(tabs.size - 1)
+        if (emojiCat == 0 && tabs[0].emojis.isEmpty()) emojiCat = 1.coerceAtMost(tabs.size - 1)   // nothing recent yet
+        val cellBg = flatBg().constantState
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(keyH))
+        }
+        header.addView(backButton())
+        // the tabs scroll sideways, so there can be many categories
+        val tabScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+        }
+        val tabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        tabScroll.addView(tabRow)
+        header.addView(tabScroll)
+        root.addView(header)
+
+        val holder = FrameLayout(this)
+        val body = panelBody(holder)
+        val tabViews = ArrayList<TextView>()
+
+        fun gridFor(i: Int): View {
+            val tab = tabs[i]
+            if (i == 0 || tab.pack != null) return buildEmojiGrid(tab, cellBg)      // recent + sticker packs are always fresh
+            return emojiGridCache.getOrPut(i) { buildEmojiGrid(tab, cellBg) }
+        }
+
+        fun select(i: Int, animate: Boolean) {
+            emojiCat = i
+            tabViews.forEachIndexed { j, tv ->
+                tv.background = roundBg(if (j == i) th.accent else Color.TRANSPARENT, 12)
+            }
+            val g = gridFor(i)
+            (g.parent as? ViewGroup)?.removeView(g)
+            holder.removeAllViews()
+            holder.addView(g)
+            body.scrollTo(0, 0)
+            if (animate) {                                    // soft fade instead of a hard jump
+                g.alpha = 0f
+                g.animate().alpha(1f).setDuration(140).start()
+            }
+            tabViews.getOrNull(i)?.let { tv ->
+                tabScroll.post { tabScroll.smoothScrollTo(tv.left - (tabScroll.width - tv.width) / 2, 0) }
+            }
+        }
+
+        tabs.forEachIndexed { i, cat ->
+            val tv = TextView(this).apply {
+                text = cat.icon
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                layoutParams = LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                    setMargins(dp(2), dp(5), dp(2), dp(5))
+                }
+                setOnClickListener {
+                    if (emojiCat == i) return@setOnClickListener
+                    feedback(it)
+                    select(i, true)
+                }
+            }
+            tabViews.add(tv)
+            tabRow.addView(tv)
+        }
+        root.addView(body)
+        select(emojiCat, false)
+
+        // build the other categories one by one while the keyboard is idle, so the first tap on each is instant too
+        var next = 1
+        fun prebuild() {
+            if (token != emojiToken || panel != Panel.EMOJI) return
+            while (next < tabs.size && (emojiGridCache.containsKey(next) || tabs[next].pack != null)) next++
+            if (next >= tabs.size) return
+            emojiGridCache[next] = buildEmojiGrid(tabs[next], cellBg)
+            next++
+            handler.postDelayed({ prebuild() }, 40)
+        }
+        handler.postDelayed({ prebuild() }, 250)
     }
 
     // ----- background panel (pick a wallpaper without leaving the keyboard) -----
