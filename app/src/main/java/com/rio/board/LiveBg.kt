@@ -20,7 +20,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
 
-enum class LiveKind { AURORA, GALAXY, LAVA, NEON, WAVES, MATRIX, RGB }
+enum class LiveKind { AURORA, GALAXY, LAVA, NEON, WAVES, MATRIX, RGB, LOVE }
 
 /**
  * Animated keyboard background ("live theme"). Pure drawing code, ~30 fps,
@@ -68,6 +68,7 @@ class LiveBgDrawable(private val kind: LiveKind, private val d: Float) : Drawabl
     private val neonCols = intArrayOf(0xFF00E5FF.toInt(), 0xFFFF2EE6.toInt(), 0xFF6A5CFF.toInt(), 0xFF00FFA3.toInt())
     private val nebulaCols = intArrayOf(0xFF6A2CFF.toInt(), 0xFFFF3DA8.toInt(), 0xFF2C6BFF.toInt())
     private val waveCols = intArrayOf(0x401B8FB5, 0x382AB7CA, 0x305ED3E8, 0x28A8F0FF)
+    private val loveCols = intArrayOf(0x50FF4D8D, 0x44FF7AB8, 0x3CB84DFF, 0x30FFC2DD)
 
     // ------------------------------------------------------------------ Drawable plumbing
     override fun onBoundsChange(bounds: Rect) {
@@ -93,6 +94,9 @@ class LiveBgDrawable(private val kind: LiveKind, private val d: Float) : Drawabl
             )
             LiveKind.WAVES -> baseShader = LinearGradient(
                 0f, 0f, 0f, h, 0xFF063049.toInt(), 0xFF021822.toInt(), Shader.TileMode.CLAMP
+            )
+            LiveKind.LOVE -> baseShader = LinearGradient(
+                0f, 0f, 0f, h, 0xFF2E1028.toInt(), 0xFF14060F.toInt(), Shader.TileMode.CLAMP
             )
             LiveKind.MATRIX -> {
                 val cell = 13f * d
@@ -134,6 +138,7 @@ class LiveBgDrawable(private val kind: LiveKind, private val d: Float) : Drawabl
             LiveKind.WAVES -> drawWaves(c, t)
             LiveKind.MATRIX -> drawMatrix(c, t)
             LiveKind.RGB -> drawRgb(c, t)
+            LiveKind.LOVE -> drawLove(c, t)
         }
         c.restore()
         if (running) scheduleSelf(tick, SystemClock.uptimeMillis() + 33)
@@ -264,6 +269,39 @@ class LiveBgDrawable(private val kind: LiveKind, private val d: Float) : Drawabl
             path.lineTo(w, h)
             path.close()
             p.color = waveCols[i]
+            c.drawPath(path, p)
+        }
+    }
+
+    // ------------------------------------------------------------------ LOVE (pink waves + floating dots)
+    private fun drawLove(c: Canvas, t: Float) {
+        p.shader = baseShader
+        c.drawRect(0f, 0f, w, h, p)
+        p.shader = null
+        // soft pink dots drifting up
+        p.style = Paint.Style.FILL
+        for (i in 0 until 16) {
+            val bx = sx[i] * w + sin(t * 0.7f + i) * 8f * d
+            val by = h - ((t * (14f + sv[i] * 12f) * d + sy[i] * h) % (h + 20f * d)) + 10f * d
+            p.color = 0xFFFFB6D5.toInt()
+            p.alpha = 70
+            c.drawCircle(bx, by, (1.5f + ss[i] * 2f) * d, p)
+        }
+        for (i in 0 until 4) {
+            val y0 = h * (0.40f + 0.15f * i)
+            val amp = h * (0.050f - 0.007f * i)
+            val f = TAU / (w * (0.55f + 0.18f * i))
+            val spd = (0.8f + 0.3f * i) * (if (i % 2 == 0) 1f else -1f)
+            path.reset()
+            path.moveTo(0f, h)
+            var x = 0f
+            while (x <= w) {
+                path.lineTo(x, y0 + sin(x * f + t * spd + i * 1.3f) * amp + sin(x * f * 1.7f - t * spd * 0.6f) * amp * 0.35f)
+                x += 10f * d
+            }
+            path.lineTo(w, h)
+            path.close()
+            p.color = loveCols[i]
             c.drawPath(path, p)
         }
     }

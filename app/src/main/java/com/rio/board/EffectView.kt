@@ -27,7 +27,7 @@ import kotlin.math.sin
  */
 class EffectView(context: Context) : View(context) {
 
-    enum class Type { SNOW, DROPS, LEAVES, FLOWERS, SMOKE, FIRE, HEARTS, RAIN, FIREFLIES, BUBBLES, STARS }
+    enum class Type { SNOW, DROPS, LEAVES, FLOWERS, SMOKE, FIRE, HEARTS, RAIN, FIREFLIES, BUBBLES, STARS, WAVES }
 
     // ---------- public API (same as SnowView) ----------
     var type: Type = Type.SNOW
@@ -83,6 +83,7 @@ class EffectView(context: Context) : View(context) {
             Type.FIREFLIES -> for (f in flies) if (rnd.nextFloat() < 0.25f) f.boost = 1f
             Type.BUBBLES -> repeat(2) { if (bubbles.size < base * 3 / 2) bubbles.add(newBubble(false)) }
             Type.STARS -> if (stars.isNotEmpty()) repeat(4) { stars[rnd.nextInt(stars.size)].flash = 1f }
+            Type.WAVES -> waveBoost = 1f
         }
     }
 
@@ -128,6 +129,7 @@ class EffectView(context: Context) : View(context) {
             Type.FIREFLIES -> drawFireflies(canvas, dt)
             Type.BUBBLES -> drawBubbles(canvas, dt)
             Type.STARS -> drawStars(canvas, dt)
+            Type.WAVES -> drawWaveFx(canvas, dt)
         }
         canvas.restore()
         postInvalidateOnAnimation()
@@ -1590,6 +1592,46 @@ class EffectView(context: Context) : View(context) {
                 canvas.restore()
             }
             starP.shader = null
+        }
+    }
+
+    // =====================================================================
+    //  WAVES - soft see-through waves drift across the keyboard.
+    //  Every key press makes them swell for a moment.
+    // =====================================================================
+    private var waveBoost = 0f
+    private val waveP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val wavePath = Path()
+    private val waveNatural = intArrayOf(
+        0xFFFF4D8D.toInt(), 0xFFB84DFF.toInt(), 0xFF4DA3FF.toInt(), 0xFF26E0D0.toInt()
+    )
+
+    private fun drawWaveFx(canvas: Canvas, dt: Float) {
+        clock += dt
+        waveBoost = maxOf(0f, waveBoost - dt * 1.2f)
+        val pal = if (natural) waveNatural else palette()
+        val span = (height - topLimit).coerceAtLeast(1f)
+        val w = width.toFloat()
+        val bottom = height.toFloat()
+        val layers = 4
+        for (i in 0 until layers) {
+            val y0 = topLimit + span * (0.50f + 0.13f * i)
+            val amp = span * (0.05f + 0.012f * (layers - i)) * (1f + waveBoost * 0.9f)
+            val f = 6.2832f / (w * (0.6f + 0.2f * i))
+            val spd = (0.8f + 0.3f * i) * (if (i % 2 == 0) 1f else -1f)
+            wavePath.reset()
+            wavePath.moveTo(0f, bottom)
+            var x = 0f
+            while (x <= w) {
+                val y = y0 + sin(x * f + clock * spd + i * 1.3f) * amp +
+                    sin(x * f * 1.7f - clock * spd * 0.6f) * amp * 0.35f
+                wavePath.lineTo(x, y)
+                x += 10f * d
+            }
+            wavePath.lineTo(w, bottom)
+            wavePath.close()
+            waveP.color = (pal[i % pal.size] and 0xFFFFFF) or (0x48 shl 24)
+            canvas.drawPath(wavePath, waveP)
         }
     }
 }

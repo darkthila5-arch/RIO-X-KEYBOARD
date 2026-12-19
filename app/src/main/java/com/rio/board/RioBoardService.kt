@@ -155,7 +155,9 @@ class RioBoardService : InputMethodService() {
         Theme("RGB", "#101018", "#99181822", "#B0242434", "#FF4D8D", "#4DA3FF", "#CC4A4A66", "#FFFFFF", "#C8C8E0", "#FFFFFF", LiveKind.RGB),
         // ---- follow the phone (colours come from SystemTheme.kt) ----
         Theme("Auto", "#17181C", "#2B2D35", "#3A3D49", "#3B82F6", "#6D5BD0", "#5A5F73", "#FFFFFF", "#9AA3C0", "#FFFFFF"),
-        Theme("Material You", "#1C1B1F", "#2B2930", "#49454F", "#6750A4", "#7D5260", "#625B71", "#FFFFFF", "#CAC4D0", "#EADDFF")
+        Theme("Material You", "#1C1B1F", "#2B2930", "#49454F", "#6750A4", "#7D5260", "#625B71", "#FFFFFF", "#CAC4D0", "#EADDFF"),
+        // ---- added last so the numbers of the themes you already saved do not change ----
+        Theme("Love Wave", "#2E1028", "#99421536", "#B0601C4A", "#FF4D8D", "#B84DFF", "#CC9A3A78", "#FFFFFF", "#F5A9CC", "#FFE0EE", LiveKind.LOVE)
     )
 
     // base themes + the ones you publish from the admin web (RemoteConfig.kt)
@@ -2466,7 +2468,8 @@ class RioBoardService : InputMethodService() {
         val effRows = listOf(
             listOf("Snow ❄", "Water drops 💧", "Leaves 🍃", "Flowers 🌸"),
             listOf("Smoke 💨", "Fire 🔥", "Hearts ❤"),
-            listOf("Rain 🌧", "Fireflies ✨", "Bubbles ○", "Stars ⭐")
+            listOf("Rain 🌧", "Fireflies ✨", "Bubbles ○", "Stars ⭐"),
+            listOf("Waves 🌊")
         )
         var effOff = 0
         for (row in effRows) {
