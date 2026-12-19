@@ -65,6 +65,13 @@ class MainActivity : Activity() {
     private val colourHex = listOf("", "#FFFFFF", "#7CC8FF", "#FF8AC8", "#FFD54A", "#7CFFB2", "")
     private val pages = ArrayList<View>()
     private val tabs = ArrayList<TextView>()
+    private var currentTab = 0
+    private val ui = Handler(Looper.getMainLooper())
+    private var testField: EditText? = null
+
+    /** A tap-to-open section (see fold()). */
+    private class Fold(val tab: Int, val card: View, val body: View, val arrow: TextView)
+    private val folds = HashMap<String, Fold>()
 
     private val BG = Color.parseColor("#0F1014")
     private val NAV = Color.parseColor("#16171D")
@@ -121,7 +128,7 @@ class MainActivity : Activity() {
         root.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
         setContentView(root)
 
-        selectTab(0)
+        selectTab((savedInstanceState?.getInt("tab", 0) ?: 0).coerceIn(0, pages.size - 1))
         refreshSnips()
         refreshStyles()
 
@@ -133,6 +140,7 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------------ tabs
 
     private fun selectTab(i: Int) {
+        currentTab = i
         pages.forEachIndexed { k, v -> v.visibility = if (k == i) View.VISIBLE else View.GONE }
         tabs.forEachIndexed { k, t ->
             t.setTextColor(if (k == i) Color.WHITE else SUB)
@@ -169,6 +177,7 @@ class MainActivity : Activity() {
             background = ripple(grad(c1, c2, 22))
             setPadding(dp(14), dp(14), dp(14), dp(14))
             isClickable = true
+            contentDescription = "$t. $sub"
             setOnClickListener { onClick() }
             addView(TextView(this@MainActivity).apply {
                 text = emoji
@@ -271,8 +280,9 @@ class MainActivity : Activity() {
             tile("\uD83D\uDCF7", "QR reader", "Scan or read a picture", 0xFF19C2A0.toInt(), 0xFF2D7DFF.toInt()) {
                 startActivity(Intent(this, QrReadActivity::class.java))
             },
-            tile("\uD83D\uDC96", "Word animations", "Type love, see hearts", 0xFFFF6A3D.toInt(), 0xFFFF2E7E.toInt()) { selectTab(1) },
-            tile("\uD83D\uDCD6", "Singlish guide", "Learn the letters", 0xFFFFB020.toInt(), 0xFFFF6A3D.toInt()) { selectTab(1) }
+            tile("\uD83C\uDF80", "Love wave", "Growing % message", 0xFFFF4D8D.toInt(), 0xFFB84DFF.toInt()) { openFold("toolbar") },
+            tile("\uD83D\uDC96", "Word animations", "Type love, see hearts", 0xFFFF6A3D.toInt(), 0xFFFF2E7E.toInt()) { openFold("wordfx") },
+            tile("\uD83D\uDCD6", "Singlish guide", "Learn the letters", 0xFFFFB020.toInt(), 0xFFFF6A3D.toInt()) { openFold("guide") }
         ).forEach { strip.addView(it, LinearLayout.LayoutParams(dp(150), dp(116)).apply { rightMargin = dp(10) }) }
         val sv = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -311,12 +321,13 @@ class MainActivity : Activity() {
         val test = card(
             title("\u270D\uFE0F  Try it here"),
             note("Tap the box and type to test your keyboard."),
-            field("Type here to test...")
+            field("Type here to test...").also { testField = it }
         )
         val tip = card(
             title("\uD83D\uDCA1  Tip"),
             note(
                 "Turn on Singlish with the  A→අ  button in the keyboard toolbar, then type  mama  and you get  මම.\n" +
+                    "New: the Love wave \uD83C\uDF80% tool makes a wave message with a growing percent. Pin it in Typing \u2192 Keyboard toolbar.\n" +
                     "More help is in the Typing tab."
             )
         )
@@ -531,10 +542,18 @@ class MainActivity : Activity() {
         )
         return pageOf(
             pageHeader("Typing", "Languages, Singlish, toolbar, fun and shortcuts"),
-            sectionLabel("Languages and Singlish"), languagesCard(), singlish, singlishGuideCard(),
-            sectionLabel("Toolbar"), toolbarCard(), toolsOnOffCard(),
-            sectionLabel("Fun"), wordFxCard(),
-            sectionLabel("Shortcuts and styles"), shortcuts, styles
+            sectionLabel("Languages and Singlish"),
+            fold("lang", 1, languagesCard(), "Pick the languages the \uD83C\uDF10 key switches between"),
+            fold("singlish", 1, singlish, "Type English letters, get Sinhala", true),
+            fold("guide", 1, singlishGuideCard(), "Practise and see every letter"),
+            sectionLabel("Toolbar"),
+            fold("toolbar", 1, toolbarCard(), "Choose the buttons on top of the keyboard"),
+            fold("tools", 1, toolsOnOffCard(), "Hide tools you never use"),
+            sectionLabel("Fun"),
+            fold("wordfx", 1, wordFxCard(), "Hearts, cakes and more when you type a word"),
+            sectionLabel("Shortcuts and styles"),
+            fold("snips", 1, shortcuts, "A short code turns into a full sentence"),
+            fold("styles", 1, styles, "Decorate every word you type")
         )
     }
 
@@ -809,13 +828,18 @@ class MainActivity : Activity() {
         )
         val themes = card(
             title("\uD83C\uDFA8  Themes"),
-            note("Change the keyboard colours from the keyboard itself: open the keyboard and tap the theme button in the toolbar. New themes from the RIO team appear there automatically.")
+            note("Themes are picked on the keyboard itself: tap the button below, then tap the theme button in the toolbar. New: Love Wave \uD83D\uDC97, a pink animated theme. More themes from the RIO team appear automatically."),
+            btn("Show the keyboard") { showKeyboardForTest() }
         )
         return pageOf(
             pageHeader("Look", "Make the keyboard yours"),
-            sectionLabel("Effects"), effectsCard(),
-            sectionLabel("Background"), bgCard, videoCard(),
-            sectionLabel("Themes"), themes
+            sectionLabel("Effects"),
+            fold("effects", 2, effectsCard(), "Snow, rain, hearts, waves ...", true),
+            sectionLabel("Background"),
+            fold("photo", 2, bgCard, "Your own photo behind the keys"),
+            fold("video", 2, videoCard(), "Moving backgrounds"),
+            sectionLabel("Themes"),
+            fold("themes", 2, themes, "Keyboard colours and animated themes", true)
         )
     }
 
@@ -862,7 +886,7 @@ class MainActivity : Activity() {
             btn("Check for updates", false) {
                 Toast.makeText(this@MainActivity, "Checking...", Toast.LENGTH_SHORT).show()
                 RemoteConfig.refresh(prefs, true) { refreshUpdate() }
-                Handler(Looper.getMainLooper()).postDelayed({
+                ui.postDelayed({
                     refreshUpdate()
                     val up = RemoteConfig.cached(prefs).update
                     val msg = if (up != null && up.code > installedCode())
@@ -875,8 +899,11 @@ class MainActivity : Activity() {
         )
         return pageOf(
             pageHeader("More", "Tools and info"),
-            sectionLabel("WhatsApp"), wa,
-            sectionLabel("Help and info"), fonts, about
+            sectionLabel("WhatsApp"),
+            fold("status", 3, wa, "Save statuses you like"),
+            sectionLabel("Help and info"),
+            fold("fonts", 3, fonts, "What the Aa and microphone buttons do"),
+            fold("about", 3, about, "Version and updates", true)
         )
     }
 
@@ -1188,6 +1215,93 @@ class MainActivity : Activity() {
         refreshStatusInfo()
         refreshUpdate()
         RemoteConfig.refresh(prefs, false) { refreshUpdate() }
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putInt("tab", currentTab)
+    }
+
+    /** Back from Typing / Look / More goes to Home first; Back on Home leaves the app. */
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (currentTab != 0) selectTab(0) else super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        ui.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    // ------------------------------------------------------------------ collapsible sections
+
+    /**
+     * Turns a finished card into a tap-to-open section: only the title and one short line show,
+     * the details open when tapped. This keeps the long Typing / Look / More tabs short and easy to scan.
+     */
+    private fun fold(key: String, tab: Int, c: View, sub: String, open: Boolean = false): View {
+        val card = c as LinearLayout
+        val head = card.getChildAt(1) as TextView          // the card's title
+        card.removeView(head)
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        while (card.childCount > 1) {                       // everything after the little accent pill
+            val v = card.getChildAt(1)
+            card.removeViewAt(1)
+            body.addView(v)
+        }
+        head.setPadding(0, 0, 0, 0)
+        val arrow = tv(if (open) "\u25B4" else "\u25BE", 20f, SUB, true)
+        val titles = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
+            addView(head)
+            addView(tv(sub, 13f, SUB))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            contentDescription = head.text.toString() + ". " + sub
+            addView(titles)
+            addView(arrow)
+            setOnClickListener { toggleFold(key) }
+        }
+        body.setPadding(0, dp(10), 0, 0)
+        body.visibility = if (open) View.VISIBLE else View.GONE
+        card.addView(header)
+        card.addView(body)
+        folds[key] = Fold(tab, card, body, arrow)
+        return card
+    }
+
+    private fun setFold(f: Fold, open: Boolean) {
+        f.body.visibility = if (open) View.VISIBLE else View.GONE
+        f.arrow.text = if (open) "\u25B4" else "\u25BE"
+    }
+
+    private fun toggleFold(key: String) {
+        val f = folds[key] ?: return
+        setFold(f, f.body.visibility != View.VISIBLE)
+    }
+
+    /** Jumps to the tab of a section, opens it and scrolls it into view. */
+    private fun openFold(key: String) {
+        val f = folds[key] ?: return
+        selectTab(f.tab)
+        setFold(f, true)
+        val page = pages[f.tab] as? ScrollView ?: return
+        page.post { page.smoothScrollTo(0, (f.card.top - dp(8)).coerceAtLeast(0)) }
+    }
+
+    /** Goes to the Home test box and opens the keyboard, so a theme or effect can be changed from its toolbar. */
+    private fun showKeyboardForTest() {
+        selectTab(0)
+        val f = testField ?: return
+        f.postDelayed({
+            f.requestFocus()
+            (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(f, InputMethodManager.SHOW_IMPLICIT)
+        }, 300)
+        Toast.makeText(this, "Tap the theme button on the keyboard toolbar", Toast.LENGTH_LONG).show()
     }
 
     // ------------------------------------------------------------------ small UI helpers

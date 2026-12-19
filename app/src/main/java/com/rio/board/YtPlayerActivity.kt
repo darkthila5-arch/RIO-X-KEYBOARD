@@ -113,10 +113,19 @@ class YtPlayerActivity : Activity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false        // the song starts by itself
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             setBackgroundColor(Color.BLACK)
             addJavascriptInterface(Bridge(), "RioBridge")
             webViewClient = object : WebViewClient() {
+                /** Links inside the player may only open YouTube / Google pages; anything else is blocked. */
+                override fun shouldOverrideUrlLoading(v: WebView?, req: android.webkit.WebResourceRequest?): Boolean {
+                    val u = req?.url ?: return true
+                    val host = (u.host ?: "").lowercase()
+                    val ok = u.scheme == "https" && listOf("youtube.com", "youtu.be", "google.com", "gstatic.com", "googlevideo.com", "ytimg.com")
+                        .any { host == it || host.endsWith(".$it") }
+                    return !ok
+                }
+
                 override fun onPageFinished(v: WebView?, url: String?) {
                     if (fullPage) {
                         kickPlay()
