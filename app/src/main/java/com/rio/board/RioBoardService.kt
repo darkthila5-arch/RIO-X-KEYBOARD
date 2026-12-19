@@ -854,6 +854,7 @@ class RioBoardService : InputMethodService() {
             ic("snips", "Shortcuts", 1, IconView.Kind.BOLT, { panel == Panel.SNIPS }) { togglePanel(Panel.SNIPS) },
             tx("case", "Change case", 1, "a⇄A", 13f) { changeCase() },
             tx("readmore", "Read more message", 1, "\u22EF", 20f) { makeReadMore() },
+            tx("wave", "Love wave message", 1, "\uD83C\uDF80%", 13f) { makeWave() },
             ic("date", "Date & time", 1, IconView.Kind.CALENDAR) { insertDateTime() },
             ic("calc", "Calculator", 1, IconView.Kind.CALC, { panel == Panel.CALC }) { openCalc() },
             ic("lock", "Secret message", 1, IconView.Kind.LOCK, { panel == Panel.CRYPTO }) { togglePanel(Panel.CRYPTO) },
@@ -4143,6 +4144,27 @@ class RioBoardService : InputMethodService() {
             )
         } catch (e: Exception) {
             toast("Could not open the Read more maker")
+        }
+    }
+
+    /**
+     * Love wave message: opens the maker (WaveActivity). The first line already typed in the chat box becomes the word.
+     * The finished message comes back through readMoreInsert().
+     */
+    private fun makeWave() {
+        val ic = currentInputConnection ?: return
+        flushSinglish()
+        val all = readField(ic).all
+        val first = all.lineSequence().firstOrNull()?.trim() ?: ""
+        try {
+            startActivity(
+                Intent(this, WaveActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra("text", first.take(40))
+                    .putExtra("whole", all.isNotBlank())
+            )
+        } catch (e: Exception) {
+            toast("Could not open the Love wave maker")
         }
     }
 

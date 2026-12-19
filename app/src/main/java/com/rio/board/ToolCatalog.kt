@@ -21,6 +21,7 @@ object ToolCatalog {
         "Text & tools" to listOf(
             Item("fonts", "Aa", "Fonts"), Item("snips", "\u26A1", "Shortcuts"),
             Item("case", "a\u21C4A", "Change case"), Item("readmore", "\u22EF", "Read more"),
+            Item("wave", "\uD83C\uDF80%", "Love wave"),
             Item("date", "\uD83D\uDCC5", "Date & time"), Item("calc", "\uD83E\uDDEE", "Calculator"),
             Item("lock", "\uD83D\uDD12", "Secret message"), Item("wcount", "#W", "Word count"),
             Item("gsearch", "G", "Google search"), Item("gtrans", "\u6587A", "Translate"),

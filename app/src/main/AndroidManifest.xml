@@ -95,6 +95,14 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|keyboard|uiMode"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
+        <!-- Love wave message maker (word + growing percent, lines drawn as a wave), opened from the keyboard -->
+        <activity
+            android:name=".WaveActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- About RIO BOARD page -->
         <activity
             android:name=".AboutActivity"
