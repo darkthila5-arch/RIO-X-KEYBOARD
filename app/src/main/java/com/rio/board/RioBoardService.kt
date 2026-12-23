@@ -159,7 +159,8 @@ class RioBoardService : InputMethodService() {
         // ---- added last so the numbers of the themes you already saved do not change ----
         Theme("Love Wave", "#2E1028", "#99421536", "#B0601C4A", "#FF4D8D", "#B84DFF", "#CC9A3A78", "#FFFFFF", "#F5A9CC", "#FFE0EE", LiveKind.LOVE),
         Theme("Blossom", "#FFF4F7", "#FFFFFF", "#F9D5E0", "#E8467C", "#9B6BE8", "#F4B8CB", "#3A1F2B", "#A8667D", "#F48FB1"),
-        Theme("Puppy", "#FFF6E9", "#FFFFFF", "#F3D9B8", "#C9773B", "#E89A5B", "#EBC496", "#4A2C17", "#9A7456", "#D9A066")
+        Theme("Puppy", "#FFF6E9", "#FFFFFF", "#F3D9B8", "#C9773B", "#E89A5B", "#EBC496", "#4A2C17", "#9A7456", "#D9A066"),
+        Theme("Puppy Night", "#000000", "#101014", "#1C1C22", "#FF5C8A", "#B84DFF", "#33333D", "#FFFFFF", "#B9B9C6", "#FF8FAB")
     )
 
     // base themes + the ones you publish from the admin web (RemoteConfig.kt)
@@ -167,6 +168,11 @@ class RioBoardService : InputMethodService() {
     private var remoteCfg: RemoteConfig.Data = RemoteConfig.empty
 
     private fun rebuildThemes() {
+        if (!prefs.getBoolean("ui4", false)) {      // once: carved keys on the dark theme
+            prefs.edit().putBoolean("ui4", true).putBoolean("ui3", true).putInt("theme", baseThemes.size - 1)
+                .putInt("kdecor", 8).remove("theme_remote").apply()
+            keyDecor = 8
+        }
         if (!prefs.getBoolean("ui3", false)) {      // once: move to the new look, the user can change it again
             prefs.edit().putBoolean("ui3", true).putInt("theme", baseThemes.size - 1)
                 .remove("theme_remote").remove("pinned").apply()

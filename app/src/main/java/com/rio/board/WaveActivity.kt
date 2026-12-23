@@ -33,6 +33,7 @@ import kotlin.math.sin
 class WaveActivity : Activity() {
 
     companion object {
+        val HEARTS = listOf("❤️", "🧡", "💛", "💚", "💙", "💜", "🩷")
         const val MAX_REPEAT = 5          // most lines for one percent
         const val MAX_WIDTH = 12          // widest push to the right (in blank characters)
         private const val BLANK = '\u2800' // invisible character WhatsApp keeps (same one the Blank message tool uses)
@@ -46,8 +47,8 @@ class WaveActivity : Activity() {
             label: String, pre: String, post: String,
             from: Int, to: Int, repeat: Int, width: Int, period: Int
         ): String {
-            val a = from.coerceIn(0, 100)
-            val b = to.coerceIn(0, 100)
+            val a = from.coerceIn(0, 1000)
+            val b = to.coerceIn(0, 1000)
             val rep = repeat.coerceIn(1, MAX_REPEAT)
             val w = width.coerceIn(0, MAX_WIDTH)
             val p = period.coerceIn(4, 60)
@@ -62,7 +63,7 @@ class WaveActivity : Activity() {
                     val k = ((sin(2.0 * PI * i / p - PI / 2) + 1.0) / 2.0 * w).roundToInt()
                     if (i > 0) sb.append('\n')
                     for (n in 0 until k) sb.append(BLANK)
-                    sb.append(pre).append(word).append(post).append(' ').append(pct).append('%')
+                    sb.append(pre).append(word).append(post).append(' ').append(pct).append('%').append(HEARTS[i % HEARTS.size])
                     i++
                 }
                 if (pct == b) break

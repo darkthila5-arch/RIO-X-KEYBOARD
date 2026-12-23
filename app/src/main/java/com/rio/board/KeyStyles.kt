@@ -19,7 +19,7 @@ object KeyStyles {
     /** Templates shown in the Key style panel. [codes] are the internal numbers KeyDrawable draws (and what is saved). */
     val templates = listOf("Classic", "Frost", "Sci-Fi", "Glass", "Bubble", "Neon")
     val codes = listOf(0, 1, 3, 4, 5, 6)
-    val decors = listOf("None", "Snow ❄", "Hearts ♥", "Flowers ✿", "Stars ✦", "Bows 🎀", "Paws 🐾", "Mix ✨")
+    val decors = listOf("None", "Snow ❄", "Hearts ♥", "Flowers ✿", "Stars ✦", "Bows 🎀", "Paws 🐾", "Mix ✨", "Katayam 🌀")
 
     // ornament kinds
     const val SNOW = 1
@@ -334,7 +334,33 @@ class KeyDrawable(
         c.restore()
     }
 
+    /** Carved look for every key: an inner frame with a curl in each corner. */
+    private fun drawCarving(c: Canvas) {
+        p.reset()
+        p.isAntiAlias = true
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1f * d
+        p.color = (accent and 0x00FFFFFF) or (0xD0 shl 24)
+        val m = 3f * d
+        r.set(m, m, w - m, h - m)
+        c.drawRoundRect(r, 6f * d, 6f * d, p)
+        val s = minOf(w, h) * 0.22f
+        for (i in 0 until 4) {
+            c.save()
+            c.translate(if (i % 2 == 0) m else w - m, if (i < 2) m else h - m)
+            c.scale(if (i % 2 == 0) 1f else -1f, if (i < 2) 1f else -1f)
+            path.reset()
+            path.moveTo(0f, s)
+            path.cubicTo(s * 0.9f, s, s, 0f, s * 0.45f, s * 0.2f)
+            path.moveTo(s, 0f)
+            path.cubicTo(s, s * 0.9f, 0f, s, s * 0.2f, s * 0.45f)
+            c.drawPath(path, p)
+            c.restore()
+        }
+    }
+
     private fun drawOrnaments(c: Canvas) {
+        if (decor == 8) { drawCarving(c); return }
         val tl: Int
         val br: Int
         when (decor) {
