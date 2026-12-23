@@ -740,13 +740,25 @@ class RioBoardService : InputMethodService() {
     }
 
     // ---------- rendering ----------
+    private var renderedPanel = Panel.NONE
+
+    private fun findScroll(v: View): ScrollView? {
+        if (v is ScrollView) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) findScroll(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
     private fun render() {
         hidePreview()
         hideAlts()
         swipeKeys.clear()
         applySize()
         applyVideoBg()
+        // a setting change redraws the panel: remember where the list was
+        val keepY = if (panel == renderedPanel) findScroll(root)?.scrollY ?: 0 else 0
+        renderedPanel = panel
         root.removeAllViews()
+        if (keepY > 0) root.post { findScroll(root)?.let { sv -> sv.post { sv.scrollTo(0, keepY) } } }
         applyRootBg()
         root.addView(barHolder)
         refreshBar()
