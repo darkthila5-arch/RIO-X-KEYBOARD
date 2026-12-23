@@ -158,7 +158,8 @@ class RioBoardService : InputMethodService() {
         Theme("Material You", "#1C1B1F", "#2B2930", "#49454F", "#6750A4", "#7D5260", "#625B71", "#FFFFFF", "#CAC4D0", "#EADDFF"),
         // ---- added last so the numbers of the themes you already saved do not change ----
         Theme("Love Wave", "#2E1028", "#99421536", "#B0601C4A", "#FF4D8D", "#B84DFF", "#CC9A3A78", "#FFFFFF", "#F5A9CC", "#FFE0EE", LiveKind.LOVE),
-        Theme("Blossom", "#FFF4F7", "#FFFFFF", "#F9D5E0", "#E8467C", "#9B6BE8", "#F4B8CB", "#3A1F2B", "#A8667D", "#F48FB1")
+        Theme("Blossom", "#FFF4F7", "#FFFFFF", "#F9D5E0", "#E8467C", "#9B6BE8", "#F4B8CB", "#3A1F2B", "#A8667D", "#F48FB1"),
+        Theme("Puppy", "#FFF6E9", "#FFFFFF", "#F3D9B8", "#C9773B", "#E89A5B", "#EBC496", "#4A2C17", "#9A7456", "#D9A066")
     )
 
     // base themes + the ones you publish from the admin web (RemoteConfig.kt)
@@ -166,8 +167,8 @@ class RioBoardService : InputMethodService() {
     private var remoteCfg: RemoteConfig.Data = RemoteConfig.empty
 
     private fun rebuildThemes() {
-        if (!prefs.getBoolean("ui2", false)) {      // once: move to the new look, the user can change it again
-            prefs.edit().putBoolean("ui2", true).putInt("theme", baseThemes.size - 1)
+        if (!prefs.getBoolean("ui3", false)) {      // once: move to the new look, the user can change it again
+            prefs.edit().putBoolean("ui3", true).putInt("theme", baseThemes.size - 1)
                 .remove("theme_remote").remove("pinned").apply()
         }
         themes = baseThemes + remoteCfg.themes.map {
@@ -312,7 +313,13 @@ class RioBoardService : InputMethodService() {
     private var pendingVoiceAt = 0L
 
     private val keyHs = intArrayOf(44, 50, 56)
-    private val keyH: Int get() = keyHs[keyHIdx] * heightPct / 100
+    // fits every screen: a bit taller on tablets, never more than about half the screen (landscape, small phones)
+    private val keyH: Int get() {
+        val c = resources.configuration
+        var h = keyHs[keyHIdx] * heightPct / 100
+        if (c.smallestScreenWidthDp >= 600) h = h * 115 / 100
+        return minOf(h, maxOf(30, c.screenHeightDp * 48 / 500))
+    }
 
     private lateinit var prefs: SharedPreferences
     private lateinit var cm: ClipboardManager
@@ -917,7 +924,7 @@ class RioBoardService : InputMethodService() {
     private fun toolById(id: String): Tool? = toolList.firstOrNull { it.id == id }
 
     private fun loadPinned() {
-        toolsOff = (prefs.getString("tools_off", "") ?: "").split(",").filter { it.isNotEmpty() }.toSet() + setOf("paste", "gvoice")   // duplicates of Clipboard / Voice
+        toolsOff = (prefs.getString("tools_off", "") ?: "").split(",").filter { it.isNotEmpty() }.toSet() + setOf("paste", "gvoice", "wcount", "date", "gsearch", "ytsearch")   // rarely used or duplicates
         val raw = prefs.getString("pinned", null)?.split(",")
             ?.filter { toolById(it) != null }?.distinct()?.toMutableList() ?: mutableListOf()
         if (raw.isEmpty()) raw.addAll(defaultPinned.filter { toolById(it) != null })

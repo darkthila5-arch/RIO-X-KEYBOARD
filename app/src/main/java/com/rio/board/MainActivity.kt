@@ -127,6 +127,13 @@ class MainActivity : Activity() {
         root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f))
         root.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
         setContentView(root)
+        // tablets / landscape: keep the page in a centred column instead of stretching it
+        val left = root.paddingLeft
+        val right = root.paddingRight
+        root.addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ ->
+            val side = maxOf(0, (r - l - (640 * resources.displayMetrics.density).toInt()) / 2)
+            if (v.paddingLeft != left + side) v.post { v.setPadding(left + side, v.paddingTop, right + side, v.paddingBottom) }
+        }
 
         selectTab((savedInstanceState?.getInt("tab", 0) ?: 0).coerceIn(0, pages.size - 1))
         refreshSnips()
