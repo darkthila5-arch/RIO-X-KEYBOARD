@@ -36,14 +36,15 @@ jobs:
         env:
           KS_PASSWORD: ${{ secrets.KS_PASSWORD }}
         run: |
-          gradle assembleDebug --stacktrace \
+          TASK=assembleDebug; if [ -n "$RIO_KS_FILE" ]; then TASK=assembleRelease; fi
+          gradle $TASK --stacktrace \
             -PRIO_VERCODE=${{ github.run_number }} \
             -PRIO_VERNAME=1.0.${{ github.run_number }} \
             ${RIO_KS_FILE:+-PRIO_KS_FILE=$RIO_KS_FILE} \
             ${KS_PASSWORD:+-PRIO_KS_PASS=$KS_PASSWORD}
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk RIO-BOARD.apk
+        run: cp "$(ls app/build/outputs/apk/*/*.apk | head -1)" RIO-BOARD.apk
 
       - uses: actions/upload-artifact@v4
         with:
