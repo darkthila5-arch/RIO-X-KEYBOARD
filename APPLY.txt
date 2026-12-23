@@ -1,0 +1,4 @@
+RIO BOARD redesign
+1. Copy these files into the project (same folders), replace.
+2. Delete app/RioBoardService.kt and app/EffectView.kt
+3. Push; check the Actions build.

@@ -157,7 +157,8 @@ class RioBoardService : InputMethodService() {
         Theme("Auto", "#17181C", "#2B2D35", "#3A3D49", "#3B82F6", "#6D5BD0", "#5A5F73", "#FFFFFF", "#9AA3C0", "#FFFFFF"),
         Theme("Material You", "#1C1B1F", "#2B2930", "#49454F", "#6750A4", "#7D5260", "#625B71", "#FFFFFF", "#CAC4D0", "#EADDFF"),
         // ---- added last so the numbers of the themes you already saved do not change ----
-        Theme("Love Wave", "#2E1028", "#99421536", "#B0601C4A", "#FF4D8D", "#B84DFF", "#CC9A3A78", "#FFFFFF", "#F5A9CC", "#FFE0EE", LiveKind.LOVE)
+        Theme("Love Wave", "#2E1028", "#99421536", "#B0601C4A", "#FF4D8D", "#B84DFF", "#CC9A3A78", "#FFFFFF", "#F5A9CC", "#FFE0EE", LiveKind.LOVE),
+        Theme("Blossom", "#FFF4F7", "#FFFFFF", "#F9D5E0", "#E8467C", "#9B6BE8", "#F4B8CB", "#3A1F2B", "#A8667D", "#F48FB1")
     )
 
     // base themes + the ones you publish from the admin web (RemoteConfig.kt)
@@ -165,6 +166,10 @@ class RioBoardService : InputMethodService() {
     private var remoteCfg: RemoteConfig.Data = RemoteConfig.empty
 
     private fun rebuildThemes() {
+        if (!prefs.getBoolean("ui2", false)) {      // once: move to the new look, the user can change it again
+            prefs.edit().putBoolean("ui2", true).putInt("theme", baseThemes.size - 1)
+                .remove("theme_remote").remove("pinned").apply()
+        }
         themes = baseThemes + remoteCfg.themes.map {
             Theme(it.name, it.c[0], it.c[1], it.c[2], it.c[3], it.c[4], it.c[5], it.c[6], it.c[7], it.c[8])
         }
@@ -299,6 +304,7 @@ class RioBoardService : InputMethodService() {
     private var keyTpl = 0
     private var keyDecor = 0
     private var passwordField = false
+    private var incognito = false
     private var pendingInsert: String? = null
     private var pendingInsertAt = 0L
     private var pendingReplaceAll = false
@@ -551,6 +557,7 @@ class RioBoardService : InputMethodService() {
             siMode = false
             sbuf.clear()
         }
+        incognito = ((info?.imeOptions ?: 0) and android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0
         captureClip()
         flushPendingVoice()
         flushPendingInsert()
@@ -830,7 +837,7 @@ class RioBoardService : InputMethodService() {
     )
 
     private val toolGroups = listOf("Input", "Text & tools", "Edit", "Cursor", "Look & extras")
-    private val defaultPinned = listOf("singlish", "emoji", "sticker", "clip", "fonts", "voice")
+    private val defaultPinned = listOf("emoji", "singlish", "clip", "sticker", "voice")
     private var pinned = ArrayList<String>(defaultPinned)
 
     private val allTools: List<Tool> by lazy {
@@ -910,7 +917,7 @@ class RioBoardService : InputMethodService() {
     private fun toolById(id: String): Tool? = toolList.firstOrNull { it.id == id }
 
     private fun loadPinned() {
-        toolsOff = (prefs.getString("tools_off", "") ?: "").split(",").filter { it.isNotEmpty() }.toSet()
+        toolsOff = (prefs.getString("tools_off", "") ?: "").split(",").filter { it.isNotEmpty() }.toSet() + setOf("paste", "gvoice")   // duplicates of Clipboard / Voice
         val raw = prefs.getString("pinned", null)?.split(",")
             ?.filter { toolById(it) != null }?.distinct()?.toMutableList() ?: mutableListOf()
         if (raw.isEmpty()) raw.addAll(defaultPinned.filter { toolById(it) != null })
@@ -1649,6 +1656,7 @@ class RioBoardService : InputMethodService() {
         (prefs.getString("emoji_recent", "") ?: "").split(" ").filter { it.isNotEmpty() }
 
     private fun addRecentEmoji(e: String) {
+        if (incognito) return
         if (passwordField || e.isBlank()) return
         val list = ArrayList<String>()
         list.add(e)
@@ -3155,6 +3163,7 @@ class RioBoardService : InputMethodService() {
                         view.isPressed = true
                         pressAnim(view, true)
                         keyTick(view)
+                        TapFx.show(root, view, ev.x, ev.y)
                         bx = ev.rawX
                         k.onPress()
                         handler.postDelayed(r, 400)
@@ -3208,6 +3217,7 @@ class RioBoardService : InputMethodService() {
                         view.isPressed = true
                         pressAnim(view, true)
                         keyTick(view)
+                        TapFx.show(root, view, ev.x, ev.y)
                         longDone = false
                         altShown = false
                         swiping = false
@@ -3821,6 +3831,8 @@ class RioBoardService : InputMethodService() {
         }
         val cap = prefix[0].isUpperCase()
         val words = out.take(3).map { w -> if (cap) w.replaceFirstChar { it.uppercase() } else w }
+        val phrases = Phrases.of(if (sbuf.isNotEmpty()) sbuf.toString() else lower)
+        if (phrases.isNotEmpty()) return phrases
         return (emo.take(2) + words).take(3)
     }
 
@@ -3852,6 +3864,7 @@ class RioBoardService : InputMethodService() {
     }
 
     private fun learnBigram(prev: String, next: String) {
+        if (incognito) return
         if (passwordField) return
         val n = next.lowercase().trim()
         if (prev.length < 1 || n.length < 2) return
@@ -3876,6 +3889,7 @@ class RioBoardService : InputMethodService() {
     }
 
     private fun learnRoman(raw: String) {
+        if (incognito) return
         if (passwordField || raw.length < 3) return
         learnedRoman[raw] = (learnedRoman[raw] ?: 0) + 1
         if (learnedRoman.size > 300) {
@@ -3949,6 +3963,17 @@ class RioBoardService : InputMethodService() {
         val ic = currentInputConnection ?: return
         styleSugs = emptyList()
         styleSugFor = ""
+        val typed = if (sbuf.isNotEmpty()) sbuf.toString() else currentPrefix()
+        if (word in Phrases.of(typed.lowercase())) {
+            ic.beginBatchEdit()
+            if (sbuf.isEmpty()) ic.deleteSurroundingText(typed.length, 0)
+            ic.commitText("$word ", 1)
+            ic.endBatchEdit()
+            sbuf.clear()
+            suggestions = emptyList()
+            refreshBar()
+            return
+        }
         // an alternative for a word that was just swipe-typed replaces that word
         val sc = swipeCommitted
         if (sc != null) {
@@ -3991,6 +4016,7 @@ class RioBoardService : InputMethodService() {
     }
 
     private fun learn(word: String) {
+        if (incognito) return
         if (passwordField) return
         val k = word.lowercase().trim()
         if (k.length < 2) return
@@ -4003,6 +4029,7 @@ class RioBoardService : InputMethodService() {
 
     // ---------- clipboard ----------
     private fun captureClip() {
+        if (incognito) return
         try {
             val clip = cm.primaryClip ?: return
             if (clip.itemCount == 0) return
