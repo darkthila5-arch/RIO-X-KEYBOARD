@@ -565,6 +565,7 @@ class RioBoardService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (!::root.isInitialized) return
+        if (android.os.Build.VERSION.SDK_INT >= 26) captureClip()     // copied while the keyboard was not running
         takeAppTheme()
         applySnow()
         themeCache = null          // Auto / Material You: pick up dark mode and wallpaper changes
@@ -2407,15 +2408,23 @@ class RioBoardService : InputMethodService() {
         root.addView(panelHeader("Clipboard", IconView.Kind.TRASH) {
             clips.clear()
             saveClips()
+            ClipImages.clear(this)
             render()
         })
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), dp(2), dp(4), dp(8))
         }
-        if (clips.isEmpty()) {
+        val pictures = ClipImages.all(this)
+        pictures.chunked(3).forEach { part ->
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            part.forEach { r.addView(clipImageCard(it)) }
+            repeat(3 - part.size) { r.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }) }
+            list.addView(r)
+        }
+        if (clips.isEmpty() && pictures.isEmpty()) {
             list.addView(TextView(this).apply {
-                text = "Clipboard හිස්.\nText එකක් copy කළාම මෙතන පෙනෙනවා."
+                text = "Clipboard හිස්.\nText හෝ පින්තූරයක් copy කළාම මෙතන පෙනෙනවා."
                 setTextColor(th.hint)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 gravity = Gravity.CENTER
@@ -2436,9 +2445,31 @@ class RioBoardService : InputMethodService() {
                 }
                 list.addView(r)
             }
-            list.addView(hintText("Tap = paste  ·  Long press = delete"))
         }
+        if (clips.isNotEmpty() || pictures.isNotEmpty()) list.addView(hintText("Tap = paste  ·  Long press = delete"))
         root.addView(panelBody(list))
+    }
+
+    private fun clipImageCard(f: File): View {
+        val iv = android.widget.ImageView(this)
+        iv.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+        iv.setImageBitmap(ClipImages.thumb(f, dp(120)))
+        iv.background = roundBg(th.key, 14)
+        iv.clipToOutline = true
+        iv.contentDescription = "Copied picture"
+        iv.layoutParams = LinearLayout.LayoutParams(0, dp(84), 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+        iv.setOnClickListener {
+            feedback(it)
+            panel = Panel.NONE
+            render()
+            sendContent(f, ClipImages.mimeOf(f), "picture")
+        }
+        iv.setOnLongClickListener {
+            f.delete()
+            render()
+            true
+        }
+        return iv
     }
 
     private fun clipCard(text: String): View {
@@ -4122,6 +4153,22 @@ class RioBoardService : InputMethodService() {
             val clip = cm.primaryClip ?: return
             if (clip.itemCount == 0) return
             if (clip.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true) return
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                // each copy is taken once, so a deleted item does not come back
+                val stamp = clip.description?.timestamp ?: 0L
+                if (stamp != 0L) {
+                    if (stamp == prefs.getLong("clip_seen", 0L)) return
+                    prefs.edit().putLong("clip_seen", stamp).apply()
+                }
+            }
+            val uri = clip.getItemAt(0).uri
+            if (uri != null && uri.scheme == "content") {
+                val mime = contentResolver.getType(uri) ?: clip.description?.getMimeType(0) ?: ""
+                if (mime.startsWith("image/")) {
+                    captureImage(uri, mime)
+                    return
+                }
+            }
             val text = clip.getItemAt(0).coerceToText(this)?.toString() ?: return
             if (text.isBlank()) return
             if (clips.isNotEmpty() && clips[0] == text) return
@@ -4131,6 +4178,16 @@ class RioBoardService : InputMethodService() {
             saveClips()
         } catch (e: Exception) {
         }
+    }
+
+    private fun captureImage(uri: android.net.Uri, mime: String) {
+        // our own picture put back on the clipboard is already saved
+        if (uri.authority == RioFileProvider.authority(this)) return
+        Thread {
+            if (ClipImages.add(applicationContext, uri, mime)) handler.post {
+                if (::root.isInitialized && panel == Panel.CLIPBOARD) render()
+            }
+        }.start()
     }
 
     private fun saveClips() {
@@ -5152,12 +5209,13 @@ class RioBoardService : InputMethodService() {
     }
 
     /** Sends a sticker/GIF into the text box (commitContent). Apps that refuse get the share sheet instead. */
-    private fun sendSticker(f: File) {
+    private fun sendSticker(f: File) = sendContent(f, StickerStore.mimeOf(f), "sticker")
+
+    private fun sendContent(f: File, mime: String, what: String) {
         if (!f.exists()) {
             render()
             return
         }
-        val mime = StickerStore.mimeOf(f)
         val uri = RioFileProvider.uriFor(this, f)
         var ok = false
         val ic = currentInputConnection
@@ -5175,7 +5233,7 @@ class RioBoardService : InputMethodService() {
             if (::snow.isInitialized) snow.burst()
             return
         }
-        toast("This app can't take stickers directly. Pick where to send it.")
+        toast("This app can't take a $what here. Pick where to send it.")
         try {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = mime
@@ -5183,7 +5241,7 @@ class RioBoardService : InputMethodService() {
                 clipData = android.content.ClipData.newRawUri("", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(send, "Send sticker").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(Intent.createChooser(send, "Send $what").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
         }
     }

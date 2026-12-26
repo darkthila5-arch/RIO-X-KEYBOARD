@@ -38,7 +38,7 @@ class RioFileProvider : ContentProvider() {
                 null
             }
         }
-        val dir = StickerStore.dir(ctx)
+        val dir = if (name.startsWith(ClipImages.PREFIX)) ClipImages.dir(ctx) else StickerStore.dir(ctx)
         val f = File(dir, name)
         return try {
             if (f.isFile && f.canonicalFile.parentFile == dir.canonicalFile) f else null
@@ -48,7 +48,11 @@ class RioFileProvider : ContentProvider() {
     }
 
     override fun getType(uri: Uri): String? = fileFor(uri)?.let {
-        if (it.name.endsWith(".apk")) "application/vnd.android.package-archive" else StickerStore.mimeOf(it)
+        when {
+            it.name.endsWith(".apk") -> "application/vnd.android.package-archive"
+            it.name.startsWith(ClipImages.PREFIX) -> ClipImages.mimeOf(it)
+            else -> StickerStore.mimeOf(it)
+        }
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
