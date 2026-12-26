@@ -186,6 +186,12 @@ class RioBoardService : InputMethodService() {
                 .putInt("defaults_rev", maxOf(2, prefs.getInt("defaults_rev", 0)))
                 .apply()
         }
+        if (!prefs.getBoolean("ui6", false)) {      // once: plain keyboard colour with effects on top
+            val e = prefs.edit().putBoolean("ui6", true).putBoolean("keyfx", true).putInt("snow", 0)
+            if (baseThemes.getOrNull(prefs.getInt("theme", 0))?.live != null)
+                e.putInt("theme", baseThemes.indexOfFirst { it.name == "Simple" })
+            e.apply()
+        }
         themes = baseThemes + remoteCfg.themes.map {
             Theme(it.name, it.c[0], it.c[1], it.c[2], it.c[3], it.c[4], it.c[5], it.c[6], it.c[7], it.c[8])
         }
@@ -341,6 +347,8 @@ class RioBoardService : InputMethodService() {
     private lateinit var root: LinearLayout
     private lateinit var barHolder: LinearLayout
     private lateinit var snow: EffectView
+    private lateinit var links: LinkView
+    private var keyFx = true
     private lateinit var wordFx: WordFx
     private var fxPrev = ""            // previous word, for two-word triggers (good night, happy birthday)
     private val handler = Handler(Looper.getMainLooper())
@@ -406,6 +414,7 @@ class RioBoardService : InputMethodService() {
         keyHIdx = prefs.getInt("keyh", 1).coerceIn(0, 2)
         singlishOn = prefs.getBoolean("singlish", false)
         singlishHints = prefs.getBoolean("singlish_hints", true)
+        keyFx = prefs.getBoolean("keyfx", true)
         swipeOn = prefs.getBoolean("swipe", true)
         autoCorrect = prefs.getBoolean("autocorrect", true)
         nextWordOn = prefs.getBoolean("nextword", true)
@@ -479,6 +488,7 @@ class RioBoardService : InputMethodService() {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
         }
         snow = EffectView(this)
+        links = LinkView(this)
         wordFx = WordFx(this)
         frame = FrameLayout(this)
         frame.addView(
@@ -489,6 +499,7 @@ class RioBoardService : InputMethodService() {
                 Gravity.BOTTOM
             )
         )
+        frame.addView(links, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM))
         frame.addView(
             snow,
             FrameLayout.LayoutParams(
@@ -537,7 +548,7 @@ class RioBoardService : InputMethodService() {
                 )
             )
         }
-        frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateSnowTop(); syncVideo() }
+        frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateSnowTop(); syncVideo(); syncLinks() }
         applySize()
         render()
         applySnow()
@@ -703,6 +714,24 @@ class RioBoardService : InputMethodService() {
         }
     }
 
+    // ---------- key particles (dots joined by lines) ----------
+    private fun syncLinks() {
+        if (!::links.isInitialized || !::root.isInitialized) return
+        val lp = links.layoutParams
+        if (lp.height != root.height) {
+            lp.height = root.height
+            links.post { links.requestLayout() }
+        }
+    }
+
+    private fun applyLinks() {
+        if (!::links.isInitialized) return
+        links.color = th.text
+        val on = keyFx && panel == Panel.NONE
+        if (links.running != on) links.running = on else links.invalidate()
+        syncLinks()
+    }
+
     // ---------- snow ----------
     private fun sysDimen(name: String): Int {
         val id = resources.getIdentifier(name, "dimen", "android")
@@ -759,6 +788,7 @@ class RioBoardService : InputMethodService() {
     }
 
     private fun render() {
+        applyLinks()
         hidePreview()
         hideAlts()
         swipeKeys.clear()
@@ -2442,11 +2472,27 @@ class RioBoardService : InputMethodService() {
         val nb = baseThemes.size
         val hid = remoteCfg.hiddenThemes
         section("Classic", all.filter { it.index < nb && it.value.live == null && it.value.name !in hid })
-        // scenery first; a few older ones are no longer listed (they still work if already chosen)
-        val retired = setOf("Aurora", "Lava", "Neon", "Matrix", "RGB")
-        section("Live themes (animated)", all.filter {
-            it.index < nb && it.value.live != null && it.value.name !in hid && (it.value.name !in retired || it.index == themeIdx)
-        }.sortedByDescending { it.value.live?.isScene == true })
+        // live effects sit on top of whichever colour is chosen
+        val blooming = effectIdx == EffectView.Type.BLOOM.ordinal && snowMode != 0
+        grid.addView(settingLabel("Particles on the keys"))
+        grid.addView(chipRow(listOf("Off", "Dots and lines"), if (keyFx) 1 else 0) {
+            keyFx = it == 1
+            prefs.edit().putBoolean("keyfx", keyFx).apply()
+            render()
+        })
+        grid.addView(settingLabel("Flowers over the screen"))
+        grid.addView(chipRow(listOf("Off", "Flower bursts"), if (blooming) 1 else 0) {
+            if (it == 1) {
+                effectIdx = EffectView.Type.BLOOM.ordinal
+                snowColorIdx = 0
+                prefs.edit().putInt("effect", effectIdx).putInt("snowcol", 0).apply()
+                setSnow(2)
+            } else if (blooming) setSnow(0)
+            render()
+        })
+        // a moving background chosen earlier stays listed, so it can be seen as selected
+        val old = all.filter { it.index == themeIdx && it.value.live != null }
+        if (old.isNotEmpty()) section("Selected now", old)
         if (themes.size > nb) section("New from RIO", all.filter { it.index >= nb })
         root.addView(panelBody(grid))
     }
@@ -2527,7 +2573,7 @@ class RioBoardService : InputMethodService() {
             listOf("Snow ❄", "Water drops 💧", "Leaves 🍃", "Flowers 🌸"),
             listOf("Smoke 💨", "Fire 🔥", "Hearts ❤"),
             listOf("Rain 🌧", "Fireflies ✨", "Bubbles ○", "Stars ⭐"),
-            listOf("Waves 🌊")
+            listOf("Waves 🌊", "Flower bursts 🌼")
         )
         var effOff = 0
         for (row in effRows) {
@@ -3112,6 +3158,7 @@ class RioBoardService : InputMethodService() {
     /** Light keyboard "tick" on key touch. */
     private fun keyTick(v: View) {
         LiveBgDrawable.tap()
+        if (::links.isInitialized) links.tap()
         if (haptic) Haptics.buzz(this, hapticLevel, v)
         if (soundLevel > 0) {
             try {
@@ -4845,6 +4892,7 @@ class RioBoardService : InputMethodService() {
 
     private fun pressEnter() {
         flushSinglish()
+        if (::snow.isInitialized) snow.celebrate()
         handler.postDelayed({ updateAutoCap() }, 120)
         val ei = currentInputEditorInfo
         if (ei == null) {
