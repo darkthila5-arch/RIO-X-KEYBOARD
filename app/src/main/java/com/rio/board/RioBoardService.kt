@@ -796,6 +796,17 @@ class RioBoardService : InputMethodService() {
         return null
     }
 
+    private fun keepScroll(sv: ScrollView, y: Int) {
+        sv.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val o = sv.viewTreeObserver
+                if (o.isAlive) o.removeOnPreDrawListener(this)
+                sv.scrollTo(0, y)
+                return true
+            }
+        })
+    }
+
     private fun render() {
         applyLinks()
         hidePreview()
@@ -807,7 +818,6 @@ class RioBoardService : InputMethodService() {
         val keepY = if (panel == renderedPanel) findScroll(root)?.scrollY ?: 0 else 0
         renderedPanel = panel
         root.removeAllViews()
-        if (keepY > 0) root.post { findScroll(root)?.let { sv -> sv.post { sv.scrollTo(0, keepY) } } }
         applyRootBg()
         root.addView(barHolder)
         refreshBar()
@@ -835,6 +845,7 @@ class RioBoardService : InputMethodService() {
                 if (siMode) renderSinhala() else renderEnglish()
             }
         }
+        if (keepY > 0) findScroll(root)?.let { keepScroll(it, keepY) }
         if (panel != lastPanelShown) {
             lastPanelShown = panel
             animatePanelIn()
@@ -2576,19 +2587,16 @@ class RioBoardService : InputMethodService() {
             haptic = it > 0
             prefs.edit().putBoolean("haptic", haptic).putInt("hapticlvl", hapticLevel).apply()
             Haptics.buzz(this, hapticLevel, null)   // feel the new strength straight away
-            render()
         })
         box.addView(settingLabel("Key press squeeze"))
         box.addView(chipRow(listOf("Off", "Soft", "Normal", "Strong"), pressLevel) {
             pressLevel = it
             prefs.edit().putInt("pressanim", pressLevel).apply()
-            render()
         })
         box.addView(settingLabel("Key pop-up bubble"))
         box.addView(chipRow(listOf("On", "Off"), if (keyPreview) 0 else 1) {
             keyPreview = it == 0
             prefs.edit().putBoolean("preview", keyPreview).apply()
-            render()
         })
         box.addView(settingLabel("Key height"))
         box.addView(chipRow(listOf("Small", "Normal", "Large"), keyHIdx) {
@@ -2616,19 +2624,16 @@ class RioBoardService : InputMethodService() {
         box.addView(chipRow(listOf("Show", "Hide"), if (numberRow) 0 else 1) {
             numberRow = it == 0
             prefs.edit().putBoolean("numrow", numberRow).apply()
-            render()
         })
         box.addView(settingLabel("Long-press popups (a → á ä, 1 → !)"))
         box.addView(chipRow(listOf("On", "Off"), if (popupsOn) 0 else 1) {
             popupsOn = it == 0
             prefs.edit().putBoolean("popups", popupsOn).apply()
-            render()
         })
         box.addView(settingLabel("Swipe typing"))
         box.addView(chipRow(listOf("On", "Off"), if (swipeOn) 0 else 1) {
             swipeOn = it == 0
             prefs.edit().putBoolean("swipe", swipeOn).apply()
-            render()
         })
         box.addView(settingLabel("Singlish auto-correct"))
         box.addView(chipRow(listOf("On", "Off"), if (autoCorrect) 0 else 1) {
@@ -2640,13 +2645,12 @@ class RioBoardService : InputMethodService() {
             nextWordOn = it == 0
             prefs.edit().putBoolean("nextword", nextWordOn).apply()
             suggestions = computeSuggestions()
-            render()
         })
         box.addView(settingLabel("Toolbar icon style"))
         box.addView(chipRow(listOf("Neo (new)", "Classic"), if (IconView.neo) 0 else 1) {
             IconView.neo = it == 0
             prefs.edit().putBoolean("neoicons", IconView.neo).apply()
-            render()
+            refreshBar()
         })
         box.addView(settingLabel("Key sound (also needs touch sounds on in phone settings)"))
         box.addView(chipRow(listOf("Off", "Low", "Medium", "High"), soundLevel) {
@@ -2689,13 +2693,11 @@ class RioBoardService : InputMethodService() {
         box.addView(settingLabel("Word animations (love, birthday, haha ...)"))
         box.addView(chipRow(listOf("On", "Off"), if (prefs.getBoolean("wordfx", true)) 0 else 1) {
             prefs.edit().putBoolean("wordfx", it == 0).apply()
-            render()
         })
         box.addView(settingLabel("Singlish: show the Sinhala letter above each key"))
         box.addView(chipRow(listOf("Show", "Hide"), if (singlishHints) 0 else 1) {
             singlishHints = it == 0
             prefs.edit().putBoolean("singlish_hints", singlishHints).apply()
-            render()
         })
         box.addView(settingLabel("Background photo"))
         box.addView(chipRow(listOf("Choose photo", "Remove"), -1) {
@@ -2797,6 +2799,10 @@ class RioBoardService : InputMethodService() {
                 }
                 setOnClickListener {
                     feedback(it)
+                    if (selected >= 0) for (k in 0 until r.childCount) (r.getChildAt(k) as TextView).let { chip ->
+                        chip.setTextColor(if (k == i) Color.WHITE else th.text)
+                        chip.background = roundBg(if (k == i) th.accent else th.key, 12)
+                    }
                     onSelect(i)
                 }
             })
