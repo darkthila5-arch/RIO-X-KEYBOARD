@@ -4001,7 +4001,7 @@ class RioBoardService : InputMethodService() {
 
     /** The word being typed, shown in different decorations (like Teddy Keyboard). Tap one to use it. */
     private fun computeStyleSugs(): List<String> {
-        if (!styleSug || fontStyle != 0 || passwordField) { styleSugFor = ""; return emptyList() }
+        if (!styleSug || rioStyle < 0 || fontStyle != 0 || passwordField) { styleSugFor = ""; return emptyList() }
         val prefix = currentPrefix()
         if (prefix.isEmpty() || !RioStyles.endsWord(prefix)) { styleSugFor = ""; return emptyList() }
         if (prefix == styleSugFor && styleSugs.isNotEmpty()) return styleSugs
@@ -4010,17 +4010,8 @@ class RioBoardService : InputMethodService() {
         fun add(v: String, tail: String) {
             if (v !in tails) { out.add(v); tails[v] = tail }
         }
-        val latin = prefix.all { it.code < 128 }
-        if (latin) {                                   // English: fancy letters (𝘈͞𝘉̶𝘏̶𝘐) with and without a tail
-            repeat(3) { val t = RioStyles.cluster(); add(Fonts.fancy(prefix) + t, t) }
-            repeat(2) { add(Fonts.fancy(prefix), "") }
-        }
-        repeat(if (latin) 2 else 4) {
-            val t = RioStyles.makeTail(RioStyles.TAIL + "{r}", false)
-            add(prefix + t, t)
-        }
-        rioList.filter { RioStyles.isTail(it) && !it.contains("{r}") }.shuffled().take(if (latin) 2 else 4)
-            .forEach { val t = RioStyles.makeTail(it, false); add(prefix + t, t) }
+        // the typed word in each of the combination styles
+        rioList.filter { RioStyles.isMix(it) }.forEach { add(RioStyles.mix(it, prefix), "") }
         styleSugTails = tails
         styleSugFor = prefix
         return out
@@ -4096,7 +4087,7 @@ class RioBoardService : InputMethodService() {
         val prev = prevWordBefore(prefix.length)
         ic.beginBatchEdit()
         ic.deleteSurroundingText(prefix.length, 0)
-        ic.commitText(word + (tailFor(word) ?: "") + " ", 1)
+        ic.commitText(mixed(word) + (tailFor(word) ?: "") + " ", 1)
         ic.endBatchEdit()
         learn(word)
         if (prev != null) learnBigram(prev, word)
@@ -4764,7 +4755,7 @@ class RioBoardService : InputMethodService() {
                     val prev = prevWordBefore(typed.length)
                     val tl = if (s == " ") tailFor(fixed) else null
                     ic.beginBatchEdit()
-                    ic.commitText(fixed, 1)
+                    ic.commitText(mixed(fixed), 1)
                     if (tl != null) ic.commitText(tl, 1)
                     ic.commitText(s, 1)
                     ic.endBatchEdit()
@@ -4795,6 +4786,15 @@ class RioBoardService : InputMethodService() {
             }
         }
         if (s == " " && ic != null) {
+            // MIX style: rewrite the word that was just typed with the marks on its letters
+            val word = RioStyles.lastWord(ic.getTextBeforeCursor(48, 0)?.toString() ?: "")
+            val styledWord = mixed(word)
+            if (styledWord != word) {
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(word.length, 0)
+                ic.commitText(styledWord, 1)
+                ic.endBatchEdit()
+            }
             // RIO TAIL style: decoration right after the word that was just typed
             val tl = tailFor(ic.getTextBeforeCursor(8, 0)?.toString() ?: "")
             if (tl != null) ic.commitText(tl, 1)
@@ -4952,6 +4952,7 @@ class RioBoardService : InputMethodService() {
 
     // ---------- RIO STYLES (decoration in front of every word) ----------
     private fun loadRioStyles() {
+        RioStyles.upgrade(prefs)
         rioList = RioStyles.all(prefs)
         val sel = RioStyles.selected(prefs)
         rioStyle = if (sel in rioList.indices) sel else -1
@@ -4961,6 +4962,12 @@ class RioBoardService : InputMethodService() {
         flushSinglish()
         rioStyle = if (i in rioList.indices) i else -1
         RioStyles.select(prefs, rioStyle)
+    }
+
+    /** The word with the chosen MIX style on it, or unchanged when no such style is on. */
+    private fun mixed(word: String): String {
+        val st = rioList.getOrNull(rioStyle) ?: return word
+        return if (passwordField || !RioStyles.isMix(st)) word else RioStyles.mix(st, word)
     }
 
     /** TAIL style: the decoration to put right after [text] (a word, or text that ends with one). null = none. */
@@ -4979,7 +4986,7 @@ class RioBoardService : InputMethodService() {
     /** Puts the active RIO STYLE decoration in front of a word that is just starting. */
     private fun decorateWordStart(first: String) {
         if (rioStyle !in rioList.indices || first.isEmpty()) return
-        if (RioStyles.isTail(rioList[rioStyle])) return          // tail styles go after the word
+        if (RioStyles.isTail(rioList[rioStyle]) || RioStyles.isMix(rioList[rioStyle])) return   // applied after the word
         if (!Character.isLetterOrDigit(first.codePointAt(0))) return
         val ic = currentInputConnection ?: return
         val deco = rioList[rioStyle]
@@ -5464,11 +5471,16 @@ class RioBoardService : InputMethodService() {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(10), dp(10), dp(10), dp(4))
         })
-        list.addView(styleRow("Off", "", rioStyle < 0) { setRioStyle(-1) })
-        rioList.forEachIndexed { i, deco ->
+        list.addView(chipRow(listOf("Off", "On"), if (rioStyle < 0) 0 else 1) {
+            flushSinglish()
+            RioStyles.setOn(prefs, it == 1)
+            loadRioStyles()
+            render()
+        })
+        if (rioStyle >= 0) rioList.forEachIndexed { i, deco ->
             list.addView(styleRow(RioStyles.name(i, deco), RioStyles.preview(deco), i == rioStyle) { setRioStyle(i) })
         }
-        list.addView(hintText("A style goes in front of every word you type (TAIL styles go after it). Add your own in the RIO BOARD app."))
+        list.addView(hintText("The style is put on each word when you press space. Make your own in the RIO BOARD app."))
         root.addView(panelBody(list))
     }
 

@@ -21,16 +21,68 @@ object RioStyles {
     const val TAIL = "tail:"
     private const val SLOT = "{e}"
 
+    /**
+     * MIX style: "mix:" + combining marks, optionally followed by {e}. The marks sit on every letter
+     * of a finished word, and {e} adds a random emoji after it.
+     */
+    const val MIX = "mix:"
+
     val builtIn: List<String> = listOf(
-        "《💗⃝⃘̬͞🍓⃘ٜٜٜ̬͠🎧⃞─⬣",
-        "《💗⃝⃘̬͞🧸⃘ٜٜٜ̬͠🍿⃞─⬣",
-        // tails (after the word)
-        TAIL + "{r}",
-        TAIL + "─⌈{e}{e}{e}⌉》",
-        TAIL + "─⌈🎈⭐💗⌉》",
-        TAIL + "⋆｡˚{e}˚｡⋆",
-        TAIL + " ᵔᴗᵔ{e}{e}"
+        MIX + "\u0339\u0300\u034A\u035E\u0488",
+        MIX + "\u0339\u0300\u034A\u035E\u0488" + SLOT,
+        MIX + "\uA672\u0489",
+        MIX + "\u035C\u0361" + SLOT,
+        MIX + "\u0330\u0303",
+        MIX + "\u20DD" + SLOT
     )
+
+    /** Marks offered when building a style. */
+    val buildMarks = listOf(
+        "\u0339", "\u0300", "\u034A", "\u035E", "\u0488", "\u0489", "\uA672", "\u0336", "\u0338", "\u0330",
+        "\u0303", "\u0307", "\u0308", "\u030A", "\u035C", "\u0361", "\u20DD", "\u20DE", "\u20DF", "\u20E3"
+    )
+    const val MAX_MARKS = 8
+
+    fun isMix(style: String): Boolean = style.startsWith(MIX)
+
+    private fun isWordPart(cp: Int): Boolean {
+        val t = Character.getType(cp)
+        return Character.isLetterOrDigit(cp) || cp == 0x200D ||
+            t == Character.NON_SPACING_MARK.toInt() || t == Character.COMBINING_SPACING_MARK.toInt()
+    }
+
+    /** The word at the end of [before]; empty when there is none or it already carries style marks. */
+    fun lastWord(before: String): String {
+        var k = before.length
+        while (k > 0) {
+            val cp = before.codePointBefore(k)
+            if (!isWordPart(cp)) break
+            if (isStickyMark(cp) && cp != 0x0F7D) return ""
+            k -= Character.charCount(cp)
+        }
+        return before.substring(k)
+    }
+
+    /** Puts the marks after each whole letter (a Sinhala consonant keeps its vowel signs together). */
+    fun mix(style: String, word: String): String {
+        if (word.isEmpty()) return word
+        val body = style.removePrefix(MIX)
+        val marks = body.replace(SLOT, "")
+        val out = StringBuilder()
+        var i = 0
+        while (i < word.length) {
+            val cp = word.codePointAt(i)
+            out.appendCodePoint(cp)
+            i += Character.charCount(cp)
+            val next = if (i < word.length) word.codePointAt(i) else -1
+            val t = if (next >= 0) Character.getType(next) else -1
+            val joins = next == 0x200D || cp == 0x200D ||
+                t == Character.NON_SPACING_MARK.toInt() || t == Character.COMBINING_SPACING_MARK.toInt()
+            if (!joins) out.append(marks)
+        }
+        if (body.contains(SLOT)) out.append(emoji())
+        return out.toString()
+    }
 
     private val pool = listOf(
         "💗", "💖", "💕", "💞", "🎀", "🍒", "🍓", "🍇", "🍭", "🍩", "🍪", "🧸", "🦋", "🌸", "🌷", "🌼",
@@ -96,10 +148,26 @@ object RioStyles {
         prefs.edit().putInt(KEY_SELECTED, index).apply()
     }
 
-    fun name(index: Int): String = "RIO STYLE ${index + 1}"
+    fun name(index: Int, style: String): String = when {
+        isTail(style) -> "RIO TAIL ${index + 1}"
+        else -> "RIO STYLE ${index + 1}"
+    }
 
-    fun name(index: Int, style: String): String =
-        if (isTail(style)) "RIO TAIL ${index + 1}" else name(index)
+    fun isOn(prefs: SharedPreferences): Boolean = selected(prefs) >= 0
+
+    /** The on/off tick: switching on brings back the style used last. */
+    fun setOn(prefs: SharedPreferences, on: Boolean) {
+        if (on == isOn(prefs)) return
+        if (on) select(prefs, prefs.getInt("rio_style_last", 0).coerceIn(0, all(prefs).size - 1))
+        else prefs.edit().putInt("rio_style_last", selected(prefs)).putInt(KEY_SELECTED, -1).apply()
+    }
+
+    /** The built-in list changed once: an old selection would now point at a different style. */
+    fun upgrade(prefs: SharedPreferences) {
+        if (!prefs.getBoolean("rio_mix", false)) {
+            prefs.edit().putBoolean("rio_mix", true).remove(KEY_SELECTED).remove("rio_style_last").apply()
+        }
+    }
 
     // ---------------- tail styles ----------------
 
@@ -139,7 +207,7 @@ object RioStyles {
 
     /** Marks that stick to the letter before them (fancy letters, enclosing marks). */
     private fun isStickyMark(cp: Int): Boolean =
-        cp in 0x0300..0x036F || cp in 0x20D0..0x20FF || cp in 0xA670..0xA672 || cp == 0x0489 || cp == 0x0F7D
+        cp in 0x0300..0x036F || cp in 0x20D0..0x20FF || cp in 0xA670..0xA672 || cp == 0x0488 || cp == 0x0489 || cp == 0x0F7D
 
     /** How many UTF-16 units one backspace removes at the end of [s]: a letter together with the marks on it. */
     fun lastUnitLength(s: String): Int {
@@ -190,6 +258,7 @@ object RioStyles {
 
     /** Text shown in the style lists. */
     fun preview(style: String): String =
-        if (isTail(style)) "hello" + makeTail(style, false) + " world" + makeTail(style, false)
+        if (isMix(style)) mix(style, "හෙලෝ") + "  " + mix(style, "hello")
+        else if (isTail(style)) "hello" + makeTail(style, false) + " world" + makeTail(style, false)
         else style + "hello " + style + "world"
 }

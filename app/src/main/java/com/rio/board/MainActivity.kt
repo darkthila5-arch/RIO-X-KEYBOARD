@@ -405,31 +405,77 @@ class MainActivity : Activity() {
             layoutParams = lp(top = 6)
             setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("stylesug", on).apply() }
         }
-        val styleEt = field("Your style, e.g. 《💗🍓🎧─⬣   or   tail:─⌈{e}{e}⌉》")
+        var marks = ""
+        var withEmoji = false
+        val sample = tv("", 24f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            background = bg(FIELD, 12)
+            setPadding(dp(12), dp(16), dp(12), dp(16))
+            layoutParams = lp(top = 8, bottom = 4)
+        }
+        fun draft() = RioStyles.MIX + marks + if (withEmoji) "{e}" else ""
+        fun show() {
+            sample.text = RioStyles.preview(draft())
+        }
+        val picker = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun buildPicker() {
+            picker.removeAllViews()
+            RioStyles.buildMarks.chunked(5).forEach { part ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                part.forEach { m ->
+                    val on = marks.contains(m)
+                    row.addView(tv("ක$m", 22f, Color.WHITE).apply {
+                        gravity = Gravity.CENTER
+                        background = bg(if (on) ACCENT else FIELD, 10)
+                        contentDescription = "Mark " + Integer.toHexString(m.codePointAt(0)) + if (on) ", selected" else ""
+                        setOnClickListener {
+                            if (marks.contains(m)) marks = marks.replace(m, "")
+                            else if (marks.length < RioStyles.MAX_MARKS) marks += m
+                            buildPicker()
+                            show()
+                        }
+                    }, LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                }
+                picker.addView(row)
+            }
+        }
+        buildPicker()
+        show()
+        fun switchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) = Switch(this).apply {
+            text = label
+            setTextColor(Color.WHITE)
+            minimumHeight = dp(48)
+            isChecked = checked
+            setOnCheckedChangeListener { _, on -> onChange(on) }
+        }
+        RioStyles.upgrade(prefs)
+        val useSw = switchRow("Use RIO STYLE", RioStyles.isOn(prefs)) {
+            RioStyles.setOn(prefs, it)
+            refreshStyles()
+        }
         val styles = card(
-            title("\u2728  RIO STYLES"),
-            note(
-                "A style is put in front of every word you type. Pick one with the Aa button in the keyboard toolbar. " +
-                    "Write or paste your own decoration below and it becomes the next RIO STYLE. " +
-                    "Start it with tail: to put it AFTER the word instead, e.g. tail:─⌈🎈⭐💗⌉》  " +
-                    "(use {e} for a different random emoji on every word, e.g. tail:─⌈{e}{e}{e}⌉》, " +
-                    "or tail:{r} for a random mark + emoji style on every word)."
-            ),
-            styleSw, styleList, styleEt,
-            btn("Add RIO STYLE") {
-                val v = styleEt.text.toString().trim()
-                if (v.isEmpty() || v.length > RioStyles.MAX_LEN) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Style can't be empty or longer than ${RioStyles.MAX_LEN} characters",
-                        Toast.LENGTH_LONG
-                    ).show()
+            title("RIO STYLES"),
+            note("Marks are put on every letter of a word when you press space. Tap a style below to use it."),
+            useSw, styleSw, styleList,
+            title("Make your own"),
+            note("Tap the marks you want to combine."),
+            sample, picker,
+            switchRow("Add an emoji after each word", false) {
+                withEmoji = it
+                show()
+            },
+            btn("Add style") {
+                val v = draft()
+                if (marks.isEmpty()) {
+                    Toast.makeText(this@MainActivity, "Choose at least one mark", Toast.LENGTH_SHORT).show()
                 } else {
                     val list = RioStyles.custom(prefs)
                     if (!list.contains(v) && !RioStyles.builtIn.contains(v)) list.add(v)
                     RioStyles.saveCustom(prefs, list)
-                    styleEt.setText("")
+                    RioStyles.select(prefs, RioStyles.all(prefs).indexOf(v))
+                    useSw.isChecked = true
                     refreshStyles()
+                    Toast.makeText(this@MainActivity, "Style added", Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -1094,8 +1140,13 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(8), dp(6), dp(8))
-                background = bg(FIELD, 10)
+                background = bg(FIELD, 10, if (i == RioStyles.selected(prefs)) ACCENT else 0)
                 layoutParams = lp(bottom = 6)
+                isClickable = true
+                setOnClickListener {
+                    RioStyles.select(prefs, i)
+                    refreshStyles()
+                }
             }
             row.addView(tv("${RioStyles.name(i, deco)}\n${RioStyles.preview(deco)}", 15f, Color.WHITE).apply {
                 layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
