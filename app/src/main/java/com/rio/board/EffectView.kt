@@ -27,9 +27,7 @@ import kotlin.math.sin
  */
 class EffectView(context: Context) : View(context) {
 
-    private val bloom = BloomField(context.resources.displayMetrics.density)
-
-    enum class Type { SNOW, DROPS, LEAVES, FLOWERS, SMOKE, FIRE, HEARTS, RAIN, FIREFLIES, BUBBLES, STARS, WAVES, BLOOM }
+    enum class Type { SNOW, DROPS, LEAVES, FLOWERS, SMOKE, FIRE, HEARTS, RAIN, FIREFLIES, BUBBLES, STARS, WAVES }
 
     // ---------- public API (same as SnowView) ----------
     var type: Type = Type.SNOW
@@ -86,15 +84,7 @@ class EffectView(context: Context) : View(context) {
             Type.BUBBLES -> repeat(2) { if (bubbles.size < base * 3 / 2) bubbles.add(newBubble(false)) }
             Type.STARS -> if (stars.isNotEmpty()) repeat(4) { stars[rnd.nextInt(stars.size)].flash = 1f }
             Type.WAVES -> waveBoost = 1f
-            Type.BLOOM -> if (++keys % 10 == 0) bloom.pop(rnd.nextFloat() * width, height - (height - topLimit) * 0.2f, 14)
         }
-    }
-
-    private var keys = 0
-
-    /** Enter / send: a big bunch of flowers. */
-    fun celebrate() {
-        if (running && type == Type.BLOOM && width > 0) bloom.pop(width * 0.72f, topLimit + (height - topLimit) * 0.35f, 80)
     }
 
     // ---------- shared ----------
@@ -104,7 +94,6 @@ class EffectView(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private fun clearAll() {
-        bloom.clear()
         flakes.clear(); drops.clear(); trails.clear(); leaves.clear(); leavesFilled = false
         petals.clear(); petalsFilled = false
         puffs.clear(); puffsFilled = false; puffAcc = 0f
@@ -141,7 +130,6 @@ class EffectView(context: Context) : View(context) {
             Type.BUBBLES -> drawBubbles(canvas, dt)
             Type.STARS -> drawStars(canvas, dt)
             Type.WAVES -> drawWaveFx(canvas, dt)
-            Type.BLOOM -> bloom.draw(canvas, width.toFloat(), height.toFloat(), topLimit, dt)
         }
         canvas.restore()
         postInvalidateOnAnimation()

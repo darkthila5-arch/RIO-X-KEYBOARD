@@ -59,7 +59,7 @@ class MainActivity : Activity() {
     private val effectNames = listOf(
         "Snow \u2744", "Water drops \uD83D\uDCA7", "Leaves \uD83C\uDF43", "Flowers \uD83C\uDF38",
         "Smoke \uD83D\uDCA8", "Fire \uD83D\uDD25", "Hearts \u2764", "Rain \uD83C\uDF27",
-        "Fireflies \u2728", "Bubbles \u25CB", "Stars \u2B50", "Waves \uD83C\uDF0A", "Flower bursts \uD83C\uDF3C"
+        "Fireflies \u2728", "Bubbles \u25CB", "Stars \u2B50", "Waves \uD83C\uDF0A"
     )
     private val colourNames = listOf("Auto", "White", "Blue", "Pink", "Yellow", "Green", "Rainbow")
     private val colourHex = listOf("", "#FFFFFF", "#7CC8FF", "#FF8AC8", "#FFD54A", "#7CFFB2", "")

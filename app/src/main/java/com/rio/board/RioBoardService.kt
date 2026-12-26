@@ -192,6 +192,12 @@ class RioBoardService : InputMethodService() {
                 e.putInt("theme", baseThemes.indexOfFirst { it.name == "Simple" })
             e.apply()
         }
+        if (prefs.getInt("effect", 0) >= EffectView.Type.values().size) {      // flower bursts were removed
+            prefs.edit().putInt("effect", 0).putInt("snow", 0).apply()
+        }
+        if (prefs.getString("theme_remote", "") == "sakura") {                  // the Sakura theme was removed
+            prefs.edit().remove("theme_remote").putInt("theme", baseThemes.indexOfFirst { it.name == "Simple" }).apply()
+        }
         themes = baseThemes + remoteCfg.themes.map {
             Theme(it.name, it.c[0], it.c[1], it.c[2], it.c[3], it.c[4], it.c[5], it.c[6], it.c[7], it.c[8])
         }
@@ -2446,23 +2452,12 @@ class RioBoardService : InputMethodService() {
             setPadding(dp(4), dp(2), dp(4), dp(8))
         }
         fun section(title: String, items: List<IndexedValue<Theme>>) {
-            grid.addView(TextView(this).apply {
-                text = title
-                setTextColor(th.hint)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(8), dp(8), dp(8), 0)
-            })
-            items.chunked(4).forEach { rowItems ->
-                val r = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    )
-                }
+            if (items.isEmpty()) return
+            grid.addView(settingLabel(title))
+            items.chunked(3).forEach { rowItems ->
+                val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 rowItems.forEach { (i, t) -> r.addView(swatch(i, t)) }
-                repeat(4 - rowItems.size) {
+                repeat(3 - rowItems.size) {
                     r.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
                 }
                 grid.addView(r)
@@ -2471,79 +2466,51 @@ class RioBoardService : InputMethodService() {
         val all = themes.withIndex().toList()
         val nb = baseThemes.size
         val hid = remoteCfg.hiddenThemes
-        section("Classic", all.filter { it.index < nb && it.value.live == null && it.value.name !in hid })
+        /** The named themes, in this order. */
+        fun pick(vararg names: String) = names.mapNotNull { n ->
+            all.firstOrNull { it.index < nb && it.value.name == n && n !in hid }
+        }
+        section("Recommended", pick("Simple", "Auto", "Material You"))
+        section("Dark", pick("Dark", "Puppy Night", "Midnight", "Ocean", "Forest", "Purple", "Rose", "Sunset"))
+        section("Light", pick("Light", "Blossom", "Puppy"))
         // live effects sit on top of whichever colour is chosen
-        val blooming = effectIdx == EffectView.Type.BLOOM.ordinal && snowMode != 0
-        grid.addView(settingLabel("Particles on the keys"))
-        grid.addView(chipRow(listOf("Off", "Dots and lines"), if (keyFx) 1 else 0) {
-            keyFx = it == 1
-            prefs.edit().putBoolean("keyfx", keyFx).apply()
-            render()
-        })
-        grid.addView(settingLabel("Flowers over the screen"))
-        grid.addView(chipRow(listOf("Off", "Flower bursts"), if (blooming) 1 else 0) {
-            if (it == 1) {
-                effectIdx = EffectView.Type.BLOOM.ordinal
-                snowColorIdx = 0
-                prefs.edit().putInt("effect", effectIdx).putInt("snowcol", 0).apply()
-                setSnow(2)
-            } else if (blooming) setSnow(0)
-            render()
-        })
         // a moving background chosen earlier stays listed, so it can be seen as selected
         val old = all.filter { it.index == themeIdx && it.value.live != null }
         if (old.isNotEmpty()) section("Selected now", old)
-        if (themes.size > nb) section("New from RIO", all.filter { it.index >= nb })
+        if (themes.size > nb) section("New from RIO", all.filter { it.index >= nb && it.value.name != "Sakura" })
         root.addView(panelBody(grid))
     }
 
     private fun swatch(index: Int, t0: Theme): View {
         val t = if (isSystemTheme(t0)) resolveTheme(t0) else t0
+        val selected = index == themeIdx
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
+            isClickable = true
+            contentDescription = t.name + if (selected) ", selected" else ""
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                setMargins(dp(2), dp(6), dp(2), dp(6))
-            }
-        }
-        val selected = index == themeIdx
-        val ring = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(if (t.live == null) t.bg else Color.TRANSPARENT)
-            setStroke(dp(if (selected) 4 else 2), if (selected) t.accent else t.special)
-        }
-        val circle = FrameLayout(this).apply {
-            background = ring
-            layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
-            val face = TextView(this@RioBoardService).apply {
-                text = "Aa"
-                gravity = Gravity.CENTER
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(t.text)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            }
-            if (t.live != null) {
-                // one still frame: many moving previews at once would make the panel stutter
-                face.background = LiveBgDrawable(t.live, resources.displayMetrics.density, animate = false)
-                face.clipToOutline = true
-                face.outlineProvider = object : android.view.ViewOutlineProvider() {
-                    override fun getOutline(view: View, outline: android.graphics.Outline) {
-                        outline.setOval(0, 0, view.width, view.height)
-                    }
-                }
-            }
-            addView(face, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
                 setMargins(dp(4), dp(4), dp(4), dp(4))
-            })
+            }
+        }
+        val card = object : View(this) {
+            override fun onDraw(canvas: Canvas) {
+                ThemeCardArt.draw(
+                    canvas, width.toFloat(), height.toFloat(), resources.displayMetrics.density,
+                    t.bg, t.key, t.special, t.accent, t.text, t.name == "Simple", selected
+                )
+            }
         }
         val label = TextView(this).apply {
-            text = t.name
+            text = if (selected) "\u2713 " + t.name else t.name
             setTextColor(th.text)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            maxLines = 1
             gravity = Gravity.CENTER
             setPadding(0, dp(4), 0, 0)
         }
-        box.addView(circle)
+        box.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(62)))
         box.addView(label)
         box.setOnClickListener {
             feedback(it)
@@ -2573,7 +2540,7 @@ class RioBoardService : InputMethodService() {
             listOf("Snow ❄", "Water drops 💧", "Leaves 🍃", "Flowers 🌸"),
             listOf("Smoke 💨", "Fire 🔥", "Hearts ❤"),
             listOf("Rain 🌧", "Fireflies ✨", "Bubbles ○", "Stars ⭐"),
-            listOf("Waves 🌊", "Flower bursts 🌼")
+            listOf("Waves 🌊")
         )
         var effOff = 0
         for (row in effRows) {
@@ -4892,7 +4859,6 @@ class RioBoardService : InputMethodService() {
 
     private fun pressEnter() {
         flushSinglish()
-        if (::snow.isInitialized) snow.celebrate()
         handler.postDelayed({ updateAutoCap() }, 120)
         val ei = currentInputEditorInfo
         if (ei == null) {
