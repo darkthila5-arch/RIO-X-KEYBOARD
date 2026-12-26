@@ -137,14 +137,14 @@ class RioBoardService : InputMethodService() {
     }
 
     private val baseThemes = listOf(
-        Theme("Dark", "#17181C", "#2B2D35", "#3A3D49", "#3B82F6", "#6D5BD0", "#5A5F73", "#FFFFFF", "#9AA3C0", "#FFFFFF"),
-        Theme("Midnight", "#0B1026", "#18204A", "#232C63", "#00B4D8", "#7B2CBF", "#3A4690", "#FFFFFF", "#8FA3FF", "#DDEBFF"),
-        Theme("Forest", "#0F1F17", "#1C3A2A", "#26503A", "#2ECC71", "#F39C12", "#3F7A58", "#FFFFFF", "#9BD6B0", "#FFFFFF"),
-        Theme("Rose", "#2A1220", "#4A2038", "#63304D", "#FF4D8D", "#B84DFF", "#8A3F67", "#FFFFFF", "#F5A9CC", "#FFE8F2"),
-        Theme("Ocean", "#06202B", "#0E3A4D", "#16526B", "#00C2A8", "#3B82F6", "#2A7A99", "#FFFFFF", "#8CD3E6", "#E6FBFF"),
-        Theme("Sunset", "#2B1408", "#4D2A12", "#6A3A1A", "#FF7A18", "#E8478B", "#8F5A30", "#FFFFFF", "#F2B88A", "#FFF1E0"),
-        Theme("Purple", "#1B1030", "#2F1D54", "#432A78", "#A855F7", "#EC4899", "#6A4DA8", "#FFFFFF", "#C4A8F0", "#F3E8FF"),
-        Theme("Light", "#E8EAF0", "#FFFFFF", "#C9CEDB", "#3B82F6", "#7C6CE0", "#B8BFD3", "#111111", "#5B6382", "#8FB8FF"),
+        Theme("Dark", "#121316", "#2A2C33", "#1E2026", "#3D7BE0", "#7563D8", "#474B57", "#F5F6F8", "#A9B0C3", "#FFFFFF"),
+        Theme("Midnight", "#0A1022", "#1B2547", "#131B36", "#2F78D6", "#7A55D9", "#34437A", "#F2F5FF", "#A3B1E0", "#DDE8FF"),
+        Theme("Forest", "#0E1A14", "#213A2D", "#172A20", "#238A57", "#A8661C", "#3A604B", "#F1F8F3", "#A6C9B3", "#FFFFFF"),
+        Theme("Rose", "#22111A", "#432335", "#301826", "#D63A75", "#9A4FD0", "#6B3A55", "#FFF3F8", "#E5AFC6", "#FFE8F2"),
+        Theme("Ocean", "#071A22", "#133542", "#0D2731", "#0F8B7E", "#2F78D6", "#285A6C", "#EFFAFC", "#9CCBD8", "#E6FBFF"),
+        Theme("Sunset", "#231410", "#44291F", "#321D16", "#C9571C", "#C93F73", "#6B4234", "#FFF5EF", "#E6B9A2", "#FFF1E0"),
+        Theme("Purple", "#171026", "#31234F", "#231938", "#8B4BE0", "#C73F86", "#4E3A7A", "#F7F2FF", "#C3B0E6", "#F3E8FF"),
+        Theme("Light", "#E6E9EF", "#FFFFFF", "#CDD3DE", "#2563C9", "#6350C4", "#B9C1D1", "#171A21", "#4D566B", "#6F9BE8"),
         // ---- live (animated) themes ----
         Theme("Aurora", "#07111F", "#99101C33", "#B01A2A48", "#4DFFB5", "#8E6BFF", "#CC2E4A78", "#FFFFFF", "#A8C7E8", "#CFFFEF", LiveKind.AURORA),
         Theme("Galaxy", "#0B0720", "#99181033", "#B0261A4D", "#B388FF", "#FF6EC7", "#CC4A3A8F", "#FFFFFF", "#C3B5F0", "#FFFFFF", LiveKind.GALAXY),
@@ -158,11 +158,11 @@ class RioBoardService : InputMethodService() {
         Theme("Material You", "#1C1B1F", "#2B2930", "#49454F", "#6750A4", "#7D5260", "#625B71", "#FFFFFF", "#CAC4D0", "#EADDFF"),
         // ---- added last so the numbers of the themes you already saved do not change ----
         Theme("Love Wave", "#2E1028", "#99421536", "#B0601C4A", "#FF4D8D", "#B84DFF", "#CC9A3A78", "#FFFFFF", "#F5A9CC", "#FFE0EE", LiveKind.LOVE),
-        Theme("Blossom", "#FFF4F7", "#FFFFFF", "#F9D5E0", "#E8467C", "#9B6BE8", "#F4B8CB", "#3A1F2B", "#A8667D", "#F48FB1"),
-        Theme("Puppy", "#FFF6E9", "#FFFFFF", "#F3D9B8", "#C9773B", "#E89A5B", "#EBC496", "#4A2C17", "#9A7456", "#D9A066"),
-        Theme("Puppy Night", "#000000", "#101014", "#1C1C22", "#FF5C8A", "#B84DFF", "#33333D", "#FFFFFF", "#B9B9C6", "#FF8FAB"),
+        Theme("Blossom", "#FBEAF0", "#FFFFFF", "#F2CCD9", "#C7306A", "#7E4FC9", "#EBB4C6", "#3D1B2A", "#84455C", "#E5709A"),
+        Theme("Puppy", "#F5EADB", "#FFFDF9", "#E6D0B1", "#9C5723", "#A8562A", "#DCBF98", "#3F2613", "#75533A", "#C28A4E"),
+        Theme("Puppy Night", "#000000", "#17171C", "#0F0F13", "#D63A75", "#9A4FD0", "#34343E", "#FFFFFF", "#B9B9C6", "#FF8FAB"),
         // the default look: dark slate, no key boxes
-        Theme("Simple", "#263035", "#37444B", "#425058", "#4DB6AC", "#4DB6AC", "#52636C", "#FFFFFF", "#B0BEC5", "#CFD8DC")
+        Theme("Simple", "#263035", "#37444B", "#425058", "#2E9D92", "#2B857C", "#52636C", "#FFFFFF", "#B0BEC5", "#CFD8DC")
     )
 
     // base themes + the ones you publish from the admin web (RemoteConfig.kt)
@@ -2452,31 +2452,32 @@ class RioBoardService : InputMethodService() {
         val selected = index == themeIdx
         val ring = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(if (t.live == null) t.key else Color.TRANSPARENT)
+            setColor(if (t.live == null) t.bg else Color.TRANSPARENT)
             setStroke(dp(if (selected) 4 else 2), if (selected) t.accent else t.special)
         }
-        val circle: View = if (t.live == null) {
-            View(this).apply {
-                background = ring
-                layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
+        val circle = FrameLayout(this).apply {
+            background = ring
+            layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
+            val face = TextView(this@RioBoardService).apply {
+                text = "Aa"
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(t.text)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             }
-        } else {
-            // small animated preview of the live theme inside a ring
-            FrameLayout(this).apply {
-                background = ring
-                layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
-                addView(View(this@RioBoardService).apply {
-                    background = LiveBgDrawable(t.live, resources.displayMetrics.density)
-                    clipToOutline = true
-                    outlineProvider = object : android.view.ViewOutlineProvider() {
-                        override fun getOutline(view: View, outline: android.graphics.Outline) {
-                            outline.setOval(0, 0, view.width, view.height)
-                        }
+            if (t.live != null) {
+                // one still frame: many moving previews at once would make the panel stutter
+                face.background = LiveBgDrawable(t.live, resources.displayMetrics.density, animate = false)
+                face.clipToOutline = true
+                face.outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) {
+                        outline.setOval(0, 0, view.width, view.height)
                     }
-                }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-                    setMargins(dp(4), dp(4), dp(4), dp(4))
-                })
+                }
             }
+            addView(face, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            })
         }
         val label = TextView(this).apply {
             text = t.name
@@ -3056,7 +3057,7 @@ class RioBoardService : InputMethodService() {
     )
 
     private fun spaceKey(weight: Float) = Key(
-        spaceLabel(), weight, Style.NORMAL, 12f, space = true,
+        "RIO BOARD", weight, Style.NORMAL, 12f, space = true,
         onLong = {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         }
@@ -3175,9 +3176,13 @@ class RioBoardService : InputMethodService() {
             tv.typeface = Typeface.DEFAULT_BOLD
         }
         val flat = th.name == "Simple" && keyTpl == 0 && keyDecor == 0
-        if (flat && k.space) {
-            tv.letterSpacing = 0f
-            tv.typeface = Typeface.DEFAULT
+        if (k.space) {
+            tv.maxLines = 2
+            tv.text = android.text.SpannableString("RIO BOARD\n" + spaceLanguage()).apply {
+                val from = indexOf('\n') + 1
+                setSpan(android.text.style.RelativeSizeSpan(0.75f), from, length, 0)
+                setSpan(android.text.style.ForegroundColorSpan(th.hint), from, length, 0)
+            }
         }
         tv.background = if (flat) flatBg(k) else keyBg(
             when (k.style) {
@@ -4896,9 +4901,10 @@ class RioBoardService : InputMethodService() {
     private fun styled(s: String): String =
         if (fontStyle == 0 || singlishOn || passwordField || s.length != 1) s else Fonts.convert(s[0], fontStyle)
 
-    private fun spaceLabel(): String = when {
+    /** Small second line of the space bar. */
+    private fun spaceLanguage(): String = when {
         siMode -> Languages.nativeName(layoutKind)
-        singlishOn -> "Singlish"
+        singlishOn && !passwordField -> "Singlish"
         else -> "English"
     }
 

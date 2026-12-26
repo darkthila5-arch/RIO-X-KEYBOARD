@@ -26,7 +26,11 @@ enum class LiveKind { AURORA, GALAXY, LAVA, NEON, WAVES, MATRIX, RGB, LOVE }
  * Animated keyboard background ("live theme"). Pure drawing code, ~30 fps,
  * pauses by itself when the keyboard is hidden (Drawable.setVisible(false)).
  */
-class LiveBgDrawable(private val kind: LiveKind, private val d: Float) : Drawable() {
+class LiveBgDrawable(
+    private val kind: LiveKind,
+    private val d: Float,
+    private val animate: Boolean = true
+) : Drawable() {
 
     private companion object {
         const val TAU = 6.2831855f
@@ -38,6 +42,11 @@ class LiveBgDrawable(private val kind: LiveKind, private val d: Float) : Drawabl
     private val rnd = java.util.Random(7)
     private val addMode = PorterDuffXfermode(PorterDuff.Mode.ADD)
     private val hsv = FloatArray(3)
+    private val rgbShaders = arrayOfNulls<Shader>(180)      // one per 2 degrees of hue, built once
+    private val rgbMatrix = android.graphics.Matrix()
+    // the phone's "remove animations" setting: show a still picture and save battery
+    private val moving = animate &&
+        (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())
     private var running = true
     private val tick = Runnable { invalidateSelf() }
 
@@ -75,6 +84,7 @@ class LiveBgDrawable(private val kind: LiveKind, private val d: Float) : Drawabl
         w = bounds.width().toFloat()
         h = bounds.height().toFloat()
         if (w <= 0f || h <= 0f) return
+        rgbShaders.fill(null)
         when (kind) {
             LiveKind.AURORA -> {
                 baseShader = LinearGradient(0f, 0f, 0f, h, 0xFF050B1A.toInt(), 0xFF0B1E3A.toInt(), Shader.TileMode.CLAMP)
@@ -101,7 +111,7 @@ class LiveBgDrawable(private val kind: LiveKind, private val d: Float) : Drawabl
             LiveKind.MATRIX -> {
                 val cell = 13f * d
                 cols = max(1, (w / cell).toInt())
-                head = FloatArray(cols) { -rnd.nextFloat() * h }
+                head = FloatArray(cols) { if (moving) -rnd.nextFloat() * h else rnd.nextFloat() * h * 1.5f }
                 speed = FloatArray(cols) { (60f + rnd.nextFloat() * 120f) * d }
             }
             else -> {}
@@ -124,7 +134,7 @@ class LiveBgDrawable(private val kind: LiveKind, private val d: Float) : Drawabl
     override fun draw(c: Canvas) {
         if (w <= 0f || h <= 0f) return
         val b = bounds
-        val t = (SystemClock.uptimeMillis() - t0) / 1000f
+        val t = if (moving) (SystemClock.uptimeMillis() - t0) / 1000f else 4f
         c.save()
         c.clipRect(b)
         c.translate(b.left.toFloat(), b.top.toFloat())
@@ -140,8 +150,18 @@ class LiveBgDrawable(private val kind: LiveKind, private val d: Float) : Drawabl
             LiveKind.RGB -> drawRgb(c, t)
             LiveKind.LOVE -> drawLove(c, t)
         }
+        // darken a little so the letters stay readable on the bright themes
+        val dim = when (kind) {
+            LiveKind.RGB -> 0x66
+            LiveKind.LAVA, LiveKind.NEON -> 0x52
+            LiveKind.AURORA -> 0x33
+            else -> 0x1A
+        }
+        p.reset()
+        p.color = dim shl 24
+        c.drawRect(0f, 0f, w, h, p)
         c.restore()
-        if (running) scheduleSelf(tick, SystemClock.uptimeMillis() + 33)
+        if (moving && running) scheduleSelf(tick, SystemClock.uptimeMillis() + 33)
     }
 
     private fun glow(rgb: Int): RadialGradient {
@@ -350,16 +370,18 @@ class LiveBgDrawable(private val kind: LiveKind, private val d: Float) : Drawabl
     }
 
     private fun drawRgb(c: Canvas, t: Float) {
-        val hue = (t * 22f) % 360f
-        val a = t * 0.25f
+        val step = ((t * 11f).toInt() % 180 + 180) % 180
         val cx = w / 2f
         val cy = h / 2f
         val r = hypot(w, h) / 2f
-        p.shader = LinearGradient(
-            cx - cos(a) * r, cy - sin(a) * r, cx + cos(a) * r, cy + sin(a) * r,
-            intArrayOf(col(hue, 0.8f, 0.72f), col(hue + 70f, 0.8f, 0.66f), col(hue + 140f, 0.8f, 0.72f)),
+        val shader = rgbShaders[step] ?: LinearGradient(
+            cx - r, cy, cx + r, cy,
+            intArrayOf(col(step * 2f, 0.8f, 0.72f), col(step * 2f + 70f, 0.8f, 0.66f), col(step * 2f + 140f, 0.8f, 0.72f)),
             null, Shader.TileMode.MIRROR
-        )
+        ).also { rgbShaders[step] = it }
+        rgbMatrix.setRotate(t * 14.3f, cx, cy)
+        shader.setLocalMatrix(rgbMatrix)
+        p.shader = shader
         c.drawRect(0f, 0f, w, h, p)
     }
 }
