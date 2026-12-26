@@ -207,7 +207,8 @@ class RioBoardService : InputMethodService() {
             if (i >= 0) baseThemes.size + i else 0
         } else prefs.getInt("theme", 0).coerceIn(0, baseThemes.size - 1)
         RemoteConfig.current = remoteCfg
-        themeCache = null
+        RemoteConfig.current = remoteCfg
+        prefs.edit().putString("theme_name", themes.getOrNull(themeIdx)?.name ?: "").apply()
     }
 
     // snow colours: auto (theme), then fixed colours, last = rainbow
@@ -564,6 +565,8 @@ class RioBoardService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (!::root.isInitialized) return
+        takeAppTheme()
+        applySnow()
         themeCache = null          // Auto / Material You: pick up dark mode and wallpaper changes
         makeWindowTransparent()
         if (shift == 1) shift = 0
@@ -2255,7 +2258,19 @@ class RioBoardService : InputMethodService() {
     }
 
     /** Called by the app (Look tab) after the effect, area or colour changed. */
+    /** A colour picked in the app. */
+    private fun takeAppTheme() {
+        val want = prefs.getString("app_theme", null) ?: return
+        prefs.edit().remove("app_theme").apply()
+        val index = baseThemes.indexOfFirst { it.name == want }
+        if (index < 0) return
+        themeIdx = index
+        prefs.edit().putInt("theme", index).remove("theme_remote").putString("theme_name", want).apply()
+    }
+
     fun reloadEffects() {
+        takeAppTheme()
+        keyFx = prefs.getBoolean("keyfx", true)
         snowMode = prefs.getInt("snow", 2).coerceIn(0, 2)
         lastSnow = prefs.getInt("lastsnow", 2).coerceIn(1, 2)
         snowColorIdx = prefs.getInt("snowcol", 0).coerceIn(0, snowPalette.size - 1)
@@ -2515,6 +2530,7 @@ class RioBoardService : InputMethodService() {
         box.setOnClickListener {
             feedback(it)
             themeIdx = index
+            prefs.edit().putString("theme_name", themes[index].name).remove("app_theme").apply()
             val rid = if (index >= baseThemes.size) remoteCfg.themes.getOrNull(index - baseThemes.size)?.id ?: "" else ""
             prefs.edit().putInt("theme", if (rid.isEmpty()) themeIdx else 0).putString("theme_remote", rid).apply()
             applySnow()

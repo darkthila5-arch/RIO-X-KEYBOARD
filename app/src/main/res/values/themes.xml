@@ -9,8 +9,9 @@
 
     <!-- Normal theme of the app screen (MainActivity switches to it in onCreate) -->
     <style name="Theme.Rio" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowBackground">#0F1014</item>
-        <item name="android:statusBarColor">#0F1014</item>
-        <item name="android:navigationBarColor">#16171D</item>
+        <item name="android:windowBackground">#151B1E</item>
+        <item name="android:statusBarColor">#151B1E</item>
+        <item name="android:navigationBarColor">#1B2327</item>
+        <item name="android:colorAccent">#2E9D92</item>
     </style>
 </resources>

@@ -8,7 +8,6 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -20,9 +19,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.Settings
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.RelativeSizeSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -31,7 +27,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -64,7 +59,7 @@ class MainActivity : Activity() {
     private val colourNames = listOf("Auto", "White", "Blue", "Pink", "Yellow", "Green", "Rainbow")
     private val colourHex = listOf("", "#FFFFFF", "#7CC8FF", "#FF8AC8", "#FFD54A", "#7CFFB2", "")
     private val pages = ArrayList<View>()
-    private val tabs = ArrayList<TextView>()
+    private val tabs = ArrayList<Pair<NavIcon, TextView>>()
     private var currentTab = 0
     private val ui = Handler(Looper.getMainLooper())
     private var testField: EditText? = null
@@ -73,14 +68,12 @@ class MainActivity : Activity() {
     private class Fold(val tab: Int, val card: View, val body: View, val arrow: TextView)
     private val folds = HashMap<String, Fold>()
 
-    private val BG = Color.parseColor("#0F1014")
-    private val NAV = Color.parseColor("#16171D")
-    private val CARD = Color.parseColor("#1A1C23")
-    private val FIELD = Color.parseColor("#262932")
-    private val SUB = Color.parseColor("#9AA3C0")
-    private val PINK = Color.parseColor("#FF4D8D")
-    private val PURPLE = Color.parseColor("#B84DFF")
-    private val GREEN = Color.parseColor("#2E9E63")
+    private val BG = Color.parseColor("#151B1E")
+    private val NAV = Color.parseColor("#1B2327")
+    private val CARD = Color.parseColor("#20292E")
+    private val FIELD = Color.parseColor("#2B363C")
+    private val SUB = Color.parseColor("#9FB1B9")
+    private val ACCENT = Color.parseColor("#2E9D92")
 
     private fun dp(v: Int) = (v * density).toInt()
 
@@ -102,23 +95,23 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(NAV)
-            setPadding(0, dp(6), 0, dp(6))
+            setPadding(0, dp(8), 0, dp(8))
         }
-        listOf("\uD83C\uDFE0" to "Home", "\u2328\uFE0F" to "Typing", "\uD83C\uDFA8" to "Look", "\u2699\uFE0F" to "More")
-            .forEachIndexed { i, pair ->
-                val label = SpannableString(pair.first + "\n" + pair.second)
-                label.setSpan(RelativeSizeSpan(1.7f), 0, pair.first.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                val t = TextView(this).apply {
-                    text = label
-                    gravity = Gravity.CENTER
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                    setPadding(0, dp(6), 0, dp(6))
-                    layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f).apply { setMargins(dp(6), dp(2), dp(6), dp(2)) }
-                    setOnClickListener { selectTab(i) }
-                }
-                tabs.add(t)
-                bar.addView(t)
+        listOf("Home", "Typing", "Themes", "More").forEachIndexed { i, name ->
+            val icon = NavIcon(this, i)
+            val label = tv(name, 12f, SUB).apply { gravity = Gravity.CENTER }
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                isClickable = true
+                contentDescription = name
+                addView(icon, LinearLayout.LayoutParams(dp(60), dp(32)))
+                addView(label, LinearLayout.LayoutParams(MATCH, WRAP))
+                setOnClickListener { selectTab(i) }
             }
+            tabs.add(icon to label)
+            bar.addView(item, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -149,9 +142,12 @@ class MainActivity : Activity() {
     private fun selectTab(i: Int) {
         currentTab = i
         pages.forEachIndexed { k, v -> v.visibility = if (k == i) View.VISIBLE else View.GONE }
-        tabs.forEachIndexed { k, t ->
-            t.setTextColor(if (k == i) Color.WHITE else SUB)
-            t.background = if (k == i) bg(0x40FF4D8D, 18) else null      // soft pill behind the open tab
+        tabs.forEachIndexed { k, (icon, label) ->
+            val on = k == i
+            icon.color = if (on) Color.WHITE else SUB
+            icon.background = if (on) bg(ACCENT, 16) else null
+            label.setTextColor(if (on) Color.WHITE else SUB)
+            label.typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
         pages[i].alpha = 0f
         pages[i].animate().alpha(1f).setDuration(220).start()
@@ -171,178 +167,73 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------------ HOME
 
-    private var heroPill: TextView? = null
-    private var heroBtn: TextView? = null
+    private var statusPill: TextView? = null
 
-    private fun grad(c1: Int, c2: Int, r: Int): GradientDrawable =
-        GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(c1, c2)).apply { cornerRadius = dp(r).toFloat() }
-
-    /** A coloured tile: round icon badge on top, title and a short line at the bottom. */
-    private fun tile(emoji: String, t: String, sub: String, c1: Int, c2: Int, onClick: () -> Unit): LinearLayout =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = ripple(grad(c1, c2, 22))
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-            isClickable = true
-            contentDescription = "$t. $sub"
-            setOnClickListener { onClick() }
-            addView(TextView(this@MainActivity).apply {
-                text = emoji
-                gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x38FFFFFF) }
-                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
-            })
-            addView(View(this@MainActivity), LinearLayout.LayoutParams(1, 0, 1f))
-            addView(tv(t, 17f, Color.WHITE, true))
-            addView(tv(sub, 12f, 0xD9FFFFFF.toInt()).apply { setLineSpacing(0f, 1.1f) })
-        }
-
-    private fun tileRow(h: Int, vararg tiles: View): LinearLayout = LinearLayout(this).apply {
+    /** One line in a list: title, short explanation, arrow. */
+    private fun navRow(t: String, sub: String, onClick: () -> Unit): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        layoutParams = lp(bottom = 10)
-        tiles.forEachIndexed { i, t ->
-            addView(t, LinearLayout.LayoutParams(0, dp(h), 1f).apply {
-                setMargins(if (i > 0) dp(5) else 0, 0, if (i < tiles.size - 1) dp(5) else 0, 0)
-            })
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(60)
+        setPadding(0, dp(8), 0, dp(8))
+        isClickable = true
+        contentDescription = "$t. $sub"
+        background = ripple(bg(Color.TRANSPARENT, 8))
+        val col = LinearLayout(this@MainActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(tv(t, 16f, Color.WHITE, true))
+            addView(tv(sub, 13f, SUB))
         }
+        addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+        addView(tv("\u203A", 24f, SUB))
+        setOnClickListener { onClick() }
     }
 
-    private fun sectionLabel(t: String): TextView = tv(t, 18f, Color.WHITE, true).apply { setPadding(dp(2), dp(6), 0, dp(10)) }
+    private fun open(screen: Class<*>) = startActivity(Intent(this, screen))
+
+    private fun sectionLabel(t: String): TextView = tv(t, 15f, SUB, true).apply { setPadding(dp(4), dp(8), 0, dp(8)) }
 
     private fun homePage(): View {
-        // ---- hero: logo, name, status, one main button
-        val hero = FrameLayout(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF2B1A6B.toInt(), 0xFF6A2BD9.toInt(), 0xFFD63A8A.toInt())
-            ).apply { cornerRadius = dp(28).toFloat() }
-            layoutParams = lp(bottom = 16)
-        }
-        hero.addView(KeyGridView(this), FrameLayout.LayoutParams(MATCH, MATCH))
-        val inner = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-        }
-        hero.addView(inner, FrameLayout.LayoutParams(MATCH, WRAP))
-
-        val top = LinearLayout(this).apply {
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            layoutParams = lp(bottom = 18)
         }
-        top.addView(ImageView(this).apply {
+        header.addView(ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher_round)
-            layoutParams = LinearLayout.LayoutParams(dp(64), dp(64))
-            setOnClickListener { startActivity(Intent(this@MainActivity, AboutActivity::class.java)) }     // tap the logo: About page
-        })
+            contentDescription = "About RIO BOARD"
+            setOnClickListener { open(AboutActivity::class.java) }
+        }, LinearLayout.LayoutParams(dp(52), dp(52)))
         val names = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, dp(8), 0)
-            layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
+            addView(tv("RIO BOARD", 22f, Color.WHITE, true))
+            addView(tv("සිංහල, Singlish, English", 13f, SUB))
         }
-        names.addView(tv("RIO BOARD", 26f, Color.WHITE, true).apply { letterSpacing = 0.06f })
-        names.addView(tv("සිංහල  \u00B7  Singlish  \u00B7  English", 13f, 0xE6FFFFFF.toInt()))
-        top.addView(names)
-        heroPill = tv("", 12f, Color.WHITE, true).apply {
-            background = bg(0x40000000, 14)
-            setPadding(dp(10), dp(5), dp(10), dp(5))
+        header.addView(names, LinearLayout.LayoutParams(0, WRAP, 1f))
+        statusPill = tv("", 12f, Color.WHITE, true).apply {
+            background = bg(CARD, 14)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
         }
-        top.addView(heroPill)
-        inner.addView(top)
-
-        heroBtn = tv("", 16f, 0xFF2B1A6B.toInt(), true).apply {
-            gravity = Gravity.CENTER
-            background = ripple(bg(Color.WHITE, 26))
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            layoutParams = lp(top = 18)
-            setOnClickListener {
-                when {
-                    !isEnabled() -> startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-                    !isSelected() -> (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
-                    else -> selectTab(1)
-                }
-            }
-        }
-        inner.addView(heroBtn)
+        header.addView(statusPill)
 
         updateBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        setupBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = bg(CARD, 18)
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            layoutParams = lp(bottom = 12)
-        }
+        setupBox = card()
         refreshSetup()
         refreshUpdate()
 
-        // ---- swipe strip: what you can try right now
-        val strip = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, dp(8), 0)
-        }
-        listOf(
-            tile("\uD83C\uDFA4", "Voice changer", "10 funny voices", 0xFFFF4D8D.toInt(), 0xFF7C4DFF.toInt()) {
-                startActivity(Intent(this, VoiceChangerActivity::class.java))
-            },
-            tile("\uD83D\uDCF7", "QR reader", "Scan or read a picture", 0xFF19C2A0.toInt(), 0xFF2D7DFF.toInt()) {
-                startActivity(Intent(this, QrReadActivity::class.java))
-            },
-            tile("\uD83C\uDF80", "Love wave", "Growing % message", 0xFFFF4D8D.toInt(), 0xFFB84DFF.toInt()) { openFold("toolbar") },
-            tile("\uD83D\uDC96", "Word animations", "Type love, see hearts", 0xFFFF6A3D.toInt(), 0xFFFF2E7E.toInt()) { openFold("wordfx") },
-            tile("\uD83D\uDCD6", "Singlish guide", "Learn the letters", 0xFFFFB020.toInt(), 0xFFFF6A3D.toInt()) { openFold("guide") }
-        ).forEach { strip.addView(it, LinearLayout.LayoutParams(dp(150), dp(116)).apply { rightMargin = dp(10) }) }
-        val sv = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            layoutParams = lp(bottom = 12)
-            addView(strip)
-        }
-
-        // ---- main tiles
-        val tiles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        tiles.addView(
-            tileRow(
-                118,
-                tile("\u2328\uFE0F", "Typing", "Languages, Singlish, toolbar", 0xFF6A5CFF.toInt(), 0xFFB14DFF.toInt()) { selectTab(1) },
-                tile("\uD83C\uDFA8", "Look", "Effects, photos, videos", 0xFFFF5E8A.toInt(), 0xFFFF9A4D.toInt()) { selectTab(2) }
-            )
-        )
-        tiles.addView(
-            tileRow(
-                96,
-                tile("\uD83C\uDFF7\uFE0F", "Sticker maker", "Make your own animated stickers", 0xFF00A99D.toInt(), 0xFF2D7DFF.toInt()) {
-                    startActivity(Intent(this, MakerActivity::class.java))
-                }
-            )
-        )
-        tiles.addView(
-            tileRow(
-                110,
-                tile("\uD83D\uDCAC", "Status saver", "Keep WhatsApp statuses", 0xFF1FC98E.toInt(), 0xFF13A3B8.toInt()) {
-                    startActivity(Intent(this, StatusActivity::class.java))
-                },
-                tile("\u2699\uFE0F", "More", "About and updates", 0xFF394261.toInt(), 0xFF5B6694.toInt()) { selectTab(3) }
-            )
-        )
-
-        val test = card(
-            title("\u270D\uFE0F  Try it here"),
-            note("Tap the box and type to test your keyboard."),
-            field("Type here to test...").also { testField = it }
-        )
-        val tip = card(
-            title("\uD83D\uDCA1  Tip"),
-            note(
-                "Turn on Singlish with the  A→අ  button in the keyboard toolbar, then type  mama  and you get  මම.\n" +
-                    "New: the Love wave \uD83C\uDF80% tool makes a wave message with a growing percent. Pin it in Typing \u2192 Keyboard toolbar.\n" +
-                    "More help is in the Typing tab."
-            )
-        )
         return pageOf(
-            hero, updateBox, setupBox,
-            sectionLabel("Try these"), sv,
-            sectionLabel("Your keyboard"), tiles,
-            test, tip
+            header, updateBox, setupBox,
+            card(
+                title("Try your keyboard"),
+                field("Type here").also { testField = it }
+            ),
+            sectionLabel("Tools"),
+            card(
+                navRow("Sticker maker", "Make your own animated stickers") { open(MakerActivity::class.java) },
+                navRow("Status saver", "Keep WhatsApp statuses") { open(StatusActivity::class.java) },
+                navRow("Voice changer", "Record and change your voice") { open(VoiceChangerActivity::class.java) },
+                navRow("QR reader", "Scan a code or read it from a picture") { open(QrReadActivity::class.java) }
+            )
         )
     }
 
@@ -365,21 +256,16 @@ class MainActivity : Activity() {
         val en = isEnabled()
         val sel = isSelected()
         val ready = en && sel
-        heroPill?.apply {
-            text = if (ready) "\u25CF  Active" else "\u25CF  Set up needed"
+        statusPill?.apply {
+            text = if (ready) "Active" else "Not set up"
             setTextColor(if (ready) 0xFF7CFFB2.toInt() else 0xFFFFD54A.toInt())
-        }
-        heroBtn?.text = when {
-            !en -> "Enable keyboard  \u2726"
-            !sel -> "Select keyboard  \u2726"
-            else -> "Open typing guide  \u2726"
         }
         if (ready) {
             setupBox.visibility = View.GONE
             return
         }
         setupBox.visibility = View.VISIBLE
-        setupBox.addView(title("\uD83D\uDE80  Get started"))
+        setupBox.addView(title("Get started"))
         setupBox.addView(note("Two quick steps and you are done."))
         setupBox.addView(stepRow(1, "Enable RIO BOARD", "Switch it on in the keyboard list.", en, "Enable") {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -417,7 +303,7 @@ class MainActivity : Activity() {
             }
         )
         c.background = if (required) bg(Color.parseColor("#33181A"), 18, Color.parseColor("#FF5C5C"))
-        else bg(Color.parseColor("#2A1A33"), 18, PURPLE)
+        else bg(Color.parseColor("#2A1A33"), 18, ACCENT)
         updateBox.addView(c)
     }
 
@@ -435,7 +321,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(if (done) GREEN else FIELD)
+                setColor(if (done) ACCENT else FIELD)
             }
             layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
         })
@@ -825,21 +711,55 @@ class MainActivity : Activity() {
                 Toast.makeText(this@MainActivity, "Background removed", Toast.LENGTH_SHORT).show()
             }
         )
-        val themes = card(
-            title("\uD83C\uDFA8  Themes"),
-            note("Themes are picked on the keyboard itself: tap the button below, then tap the theme button in the toolbar. New: Love Wave \uD83D\uDC97, a pink animated theme. More themes from the RIO team appear automatically."),
-            btn("Show the keyboard") { showKeyboardForTest() }
-        )
+        val themes = card(title("Keyboard colour"), themeCards(),
+            btn("Show the keyboard", false) { showKeyboardForTest() })
         return pageOf(
-            pageHeader("Look", "Make the keyboard yours"),
-            sectionLabel("Effects"),
-            fold("effects", 2, effectsCard(), "Snow, rain, hearts, waves ...", true),
-            sectionLabel("Background"),
+            pageHeader("Themes", "Colours, effects and backgrounds"),
+            themes,
+            fold("effects", 2, effectsCard(), "Snow, rain, hearts and more"),
             fold("photo", 2, bgCard, "Your own photo behind the keys"),
-            fold("video", 2, videoCard(), "Moving backgrounds"),
-            sectionLabel("Themes"),
-            fold("themes", 2, themes, "Keyboard colours and animated themes", true)
+            fold("video", 2, videoCard(), "Moving backgrounds")
         )
+    }
+
+    /** Pick a keyboard colour here; the keyboard takes it over the next time it opens. */
+    private fun themeCards(): View {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun build() {
+            box.removeAllViews()
+            val current = prefs.getString("app_theme", null) ?: prefs.getString("theme_name", "Simple")
+            ThemeCardArt.choices.chunked(3).forEach { part ->
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                part.forEach { choice ->
+                    val on = choice.name == current
+                    val art = object : View(this) {
+                        override fun onDraw(canvas: Canvas) {
+                            ThemeCardArt.draw(
+                                canvas, width.toFloat(), height.toFloat(), density,
+                                choice.bg, choice.key, choice.special, choice.accent, choice.text,
+                                choice.name == "Simple", on
+                            )
+                        }
+                    }
+                    val cell = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        isClickable = true
+                        contentDescription = choice.name + if (on) ", selected" else ""
+                        addView(art, LinearLayout.LayoutParams(MATCH, dp(60)))
+                        addView(tv(choice.name, 12f, if (on) Color.WHITE else SUB, on).apply { gravity = Gravity.CENTER })
+                        setOnClickListener {
+                            prefs.edit().putString("app_theme", choice.name).apply()
+                            RioBoardService.instance?.reloadEffects()
+                            build()
+                        }
+                    }
+                    row.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+                }
+                box.addView(row)
+            }
+        }
+        build()
+        return box
     }
 
     // ------------------------------------------------------------------ MORE
@@ -864,14 +784,6 @@ class MainActivity : Activity() {
         )
         refreshStatusInfo()
 
-        val fonts = card(
-            title("\uD83C\uDD70\uFE0F  Fonts & voice"),
-            note(
-                "Aa button = stylish letters (Bold, Script, Bubble ...).\n" +
-                    "\uD83C\uDFA4 button = voice typing (Sinhala when Singlish or the Sinhala layout is on)."
-            )
-        )
-
         @Suppress("DEPRECATION")
         val ver = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: ""
@@ -889,7 +801,7 @@ class MainActivity : Activity() {
                     refreshUpdate()
                     val up = RemoteConfig.cached(prefs).update
                     val msg = if (up != null && up.code > installedCode())
-                        "New version available - see the Home tab"
+                        "New version available. Open Home to update."
                     else
                         "You are up to date"
                     Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
@@ -901,7 +813,6 @@ class MainActivity : Activity() {
             sectionLabel("WhatsApp"),
             fold("status", 3, wa, "Save statuses you like"),
             sectionLabel("Help and info"),
-            fold("fonts", 3, fonts, "What the Aa and microphone buttons do"),
             fold("about", 3, about, "Version and updates", true)
         )
     }
@@ -1086,6 +997,16 @@ class MainActivity : Activity() {
             title("\u2744\uFE0F  Keyboard effects"),
             note("Pick the falling effect shown over the keyboard. The preview below shows how it looks."),
             pBox,
+            Switch(this).apply {
+                text = "Dots and lines on the keys"
+                setTextColor(Color.WHITE)
+                isChecked = prefs.getBoolean("keyfx", true)
+                minimumHeight = dp(48)
+                setOnCheckedChangeListener { _, on ->
+                    prefs.edit().putBoolean("keyfx", on).apply()
+                    applyEffects()
+                }
+            },
             tv("Effect", 14f, Color.WHITE, true).apply { setPadding(0, dp(6), 0, 0) },
             chipGrid(effectNames, 3, { prefs.getInt("effect", 0) }) {
                 prefs.edit().putInt("effect", it).apply()
@@ -1240,12 +1161,12 @@ class MainActivity : Activity() {
      */
     private fun fold(key: String, tab: Int, c: View, sub: String, open: Boolean = false): View {
         val card = c as LinearLayout
-        val head = card.getChildAt(1) as TextView          // the card's title
+        val head = card.getChildAt(0) as TextView          // the card's title
         card.removeView(head)
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        while (card.childCount > 1) {                       // everything after the little accent pill
-            val v = card.getChildAt(1)
-            card.removeViewAt(1)
+        while (card.childCount > 0) {
+            val v = card.getChildAt(0)
+            card.removeViewAt(0)
             body.addView(v)
         }
         head.setPadding(0, 0, 0, 0)
@@ -1283,15 +1204,6 @@ class MainActivity : Activity() {
         setFold(f, f.body.visibility != View.VISIBLE)
     }
 
-    /** Jumps to the tab of a section, opens it and scrolls it into view. */
-    private fun openFold(key: String) {
-        val f = folds[key] ?: return
-        selectTab(f.tab)
-        setFold(f, true)
-        val page = pages[f.tab] as? ScrollView ?: return
-        page.post { page.smoothScrollTo(0, (f.card.top - dp(8)).coerceAtLeast(0)) }
-    }
-
     /** Goes to the Home test box and opens the keyboard, so a theme or effect can be changed from its toolbar. */
     private fun showKeyboardForTest() {
         selectTab(0)
@@ -1323,61 +1235,28 @@ class MainActivity : Activity() {
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
-    private fun title(s: String): TextView = tv(s, 18f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(6)) }
+    private fun title(s: String): TextView = tv(
+        // headings are written "icon  Text" in places; show only the text
+        if (s.contains("  ") && s.first() !in 'A'..'Z') s.substringAfter("  ") else s, 17f, Color.WHITE, true).apply { setPadding(0, 0, 0, dp(6)) }
 
     private fun note(s: String): TextView = tv(s, 14f, SUB).apply {
         setPadding(0, 0, 0, dp(8))
         setLineSpacing(0f, 1.15f)
     }
 
-    /** Coloured banner at the top of each tab (same family as the Home hero, own colours per tab). */
-    private fun pageHeader(t: String, sub: String): View {
-        val (c1, c2, icon) = when (t) {
-            "Typing" -> Triple(0xFF4A3CFF.toInt(), 0xFFB14DFF.toInt(), "\u2328\uFE0F")
-            "Look" -> Triple(0xFFFF5E8A.toInt(), 0xFFFF9A4D.toInt(), "\uD83C\uDFA8")
-            "More" -> Triple(0xFF394261.toInt(), 0xFF5B6694.toInt(), "\u2699\uFE0F")
-            else -> Triple(0xFF4A3CFF.toInt(), 0xFFB14DFF.toInt(), "\u2728")
-        }
-        val f = FrameLayout(this).apply {
-            background = grad(c1, c2, 26)
-            layoutParams = lp(bottom = 16)
-        }
-        f.addView(KeyGridView(this), FrameLayout.LayoutParams(MATCH, MATCH))
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-        }
-        row.addView(TextView(this).apply {
-            text = icon
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x38FFFFFF) }
-            layoutParams = LinearLayout.LayoutParams(dp(54), dp(54))
-        })
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), 0, 0, 0)
-        }
-        col.addView(tv(t, 26f, Color.WHITE, true).apply { letterSpacing = 0.03f })
-        col.addView(tv(sub, 13f, 0xE6FFFFFF.toInt()))
-        row.addView(col)
-        f.addView(row, FrameLayout.LayoutParams(MATCH, WRAP))
-        return f
+    private fun pageHeader(t: String, sub: String): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutParams = lp(bottom = 14)
+        setPadding(dp(4), 0, dp(4), 0)
+        addView(tv(t, 28f, Color.WHITE, true))
+        addView(tv(sub, 14f, SUB))
     }
 
     private fun card(vararg views: View): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = bg(CARD, 22, 0x1AFFFFFF)
-        setPadding(dp(16), dp(16), dp(16), dp(16))
-        layoutParams = lp(bottom = 12)
-        // small gradient pill on top of every card: the RIO accent
-        addView(View(this@MainActivity).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(PINK, PURPLE)).apply {
-                cornerRadius = dp(2).toFloat()
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(28), dp(4)).apply { bottomMargin = dp(10) }
-        })
+        background = bg(CARD, 16)
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        layoutParams = lp(bottom = 10)
         views.forEach { addView(it) }
     }
 
@@ -1422,9 +1301,7 @@ class MainActivity : Activity() {
     }
 
     private fun buttonBg(primary: Boolean, radius: Int): GradientDrawable =
-        if (primary) GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(PINK, PURPLE)).apply {
-            cornerRadius = dp(radius).toFloat()
-        } else bg(Color.parseColor("#2F3340"), radius, 0x22FFFFFF)
+        if (primary) bg(ACCENT, radius) else bg(FIELD, radius)
 
     private fun exampleRow(a: String, b: String): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -1433,45 +1310,10 @@ class MainActivity : Activity() {
         background = bg(FIELD, 10)
         layoutParams = lp(top = 6)
         addView(tv(a, 15f, SUB).apply { layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f) })
-        addView(tv("→", 15f, PINK, true).apply { setPadding(dp(8), 0, dp(8), 0) })
+        addView(tv("→", 15f, ACCENT, true).apply { setPadding(dp(8), 0, dp(8), 0) })
         addView(tv(b, 18f, Color.WHITE, true).apply {
             layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f)
             gravity = Gravity.END
         })
-    }
-}
-
-/** Faint keyboard keys drawn behind the hero card: the app's own look instead of stars or bubbles. */
-private class KeyGridView(ctx: Context) : View(ctx) {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; alpha = 24 }
-    private val r = RectF()
-
-    override fun onDraw(c: Canvas) {
-        val d = resources.displayMetrics.density
-        val key = 24f * d
-        val gap = 6f * d
-        val cols = 5
-        val rows = 3
-        val x0 = width - cols * (key + gap) - 4f * d
-        val y0 = 10f * d
-        for (row in 0 until rows) {
-            for (col in 0 until cols) {
-                val x = x0 + col * (key + gap)
-                val y = y0 + row * (key + gap)
-                if (row == rows - 1) {
-                    if (col == 1) {
-                        r.set(x, y, x + 3 * key + 2 * gap, y + key)
-                        c.drawRoundRect(r, 8f * d, 8f * d, p)
-                    }
-                    if (col == 0 || col == 4) {
-                        r.set(x, y, x + key, y + key)
-                        c.drawRoundRect(r, 8f * d, 8f * d, p)
-                    }
-                } else {
-                    r.set(x, y, x + key, y + key)
-                    c.drawRoundRect(r, 8f * d, 8f * d, p)
-                }
-            }
-        }
     }
 }
