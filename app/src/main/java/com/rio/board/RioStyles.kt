@@ -162,6 +162,17 @@ object RioStyles {
         else prefs.edit().putInt("rio_style_last", selected(prefs)).putInt(KEY_SELECTED, -1).apply()
     }
 
+    /** How styles are used: not at all, tapped in the suggestion bar, or put on each word at space. */
+    val modes = listOf("Off", "Suggestion bar", "On space")
+
+    fun mode(prefs: SharedPreferences): Int =
+        if (isOn(prefs)) 2 else if (prefs.getBoolean("stylesug", true)) 1 else 0
+
+    fun setMode(prefs: SharedPreferences, mode: Int) {
+        setOn(prefs, mode == 2)
+        prefs.edit().putBoolean("stylesug", mode > 0).apply()
+    }
+
     /** The built-in list changed once: an old selection would now point at a different style. */
     fun upgrade(prefs: SharedPreferences) {
         if (!prefs.getBoolean("rio_mix", false)) {

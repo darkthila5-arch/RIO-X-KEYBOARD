@@ -4001,7 +4001,7 @@ class RioBoardService : InputMethodService() {
 
     /** The word being typed, shown in different decorations (like Teddy Keyboard). Tap one to use it. */
     private fun computeStyleSugs(): List<String> {
-        if (!styleSug || rioStyle < 0 || fontStyle != 0 || passwordField) { styleSugFor = ""; return emptyList() }
+        if (!styleSug || fontStyle != 0 || passwordField) { styleSugFor = ""; return emptyList() }
         val prefix = currentPrefix()
         if (prefix.isEmpty() || !RioStyles.endsWord(prefix)) { styleSugFor = ""; return emptyList() }
         if (prefix == styleSugFor && styleSugs.isNotEmpty()) return styleSugs
@@ -4012,6 +4012,7 @@ class RioBoardService : InputMethodService() {
         }
         // the typed word in each of the combination styles
         rioList.filter { RioStyles.isMix(it) }.forEach { add(RioStyles.mix(it, prefix), "") }
+        rioList.filter { RioStyles.isTail(it) }.forEach { val t = RioStyles.makeTail(it, false); add(prefix + t, t) }
         styleSugTails = tails
         styleSugFor = prefix
         return out
@@ -4953,6 +4954,7 @@ class RioBoardService : InputMethodService() {
     // ---------- RIO STYLES (decoration in front of every word) ----------
     private fun loadRioStyles() {
         RioStyles.upgrade(prefs)
+        styleSug = prefs.getBoolean("stylesug", true)
         rioList = RioStyles.all(prefs)
         val sel = RioStyles.selected(prefs)
         rioStyle = if (sel in rioList.indices) sel else -1
@@ -5471,16 +5473,17 @@ class RioBoardService : InputMethodService() {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(10), dp(10), dp(10), dp(4))
         })
-        list.addView(chipRow(listOf("Off", "On"), if (rioStyle < 0) 0 else 1) {
+        list.addView(chipRow(RioStyles.modes, RioStyles.mode(prefs)) {
             flushSinglish()
-            RioStyles.setOn(prefs, it == 1)
+            styleSugFor = ""
+            RioStyles.setMode(prefs, it)
             loadRioStyles()
             render()
         })
         if (rioStyle >= 0) rioList.forEachIndexed { i, deco ->
             list.addView(styleRow(RioStyles.name(i, deco), RioStyles.preview(deco), i == rioStyle) { setRioStyle(i) })
         }
-        list.addView(hintText("The style is put on each word when you press space. Make your own in the RIO BOARD app."))
+        list.addView(hintText("Suggestion bar: tap a style while typing. On space: the chosen style is put on every word."))
         root.addView(panelBody(list))
     }
 

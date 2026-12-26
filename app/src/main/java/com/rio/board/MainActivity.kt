@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var prefs: SharedPreferences
     private lateinit var snipList: LinearLayout
     private lateinit var styleList: LinearLayout
+    private lateinit var styleModes: LinearLayout
     private lateinit var toolPicker: LinearLayout
     private lateinit var toolOnOff: LinearLayout
     private lateinit var setupBox: LinearLayout
@@ -397,14 +398,7 @@ class MainActivity : Activity() {
 
         // ----- RIO styles -----
         styleList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val styleSw = Switch(this).apply {
-            text = "Show style choices in the suggestion bar while I type"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            isChecked = prefs.getBoolean("stylesug", true)
-            layoutParams = lp(top = 6)
-            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("stylesug", on).apply() }
-        }
+
         var marks = ""
         var withEmoji = false
         val sample = tv("", 24f, Color.WHITE).apply {
@@ -449,14 +443,11 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on -> onChange(on) }
         }
         RioStyles.upgrade(prefs)
-        val useSw = switchRow("Use RIO STYLE", RioStyles.isOn(prefs)) {
-            RioStyles.setOn(prefs, it)
-            refreshStyles()
-        }
+        styleModes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val styles = card(
             title("RIO STYLES"),
-            note("Marks are put on every letter of a word when you press space. Tap a style below to use it."),
-            useSw, styleSw, styleList,
+            note("Suggestion bar: tap a style while typing. On space: the style you pick below is put on every word."),
+            styleModes, styleList,
             title("Make your own"),
             note("Tap the marks you want to combine."),
             sample, picker,
@@ -473,7 +464,6 @@ class MainActivity : Activity() {
                     if (!list.contains(v) && !RioStyles.builtIn.contains(v)) list.add(v)
                     RioStyles.saveCustom(prefs, list)
                     RioStyles.select(prefs, RioStyles.all(prefs).indexOf(v))
-                    useSw.isChecked = true
                     refreshStyles()
                     Toast.makeText(this@MainActivity, "Style added", Toast.LENGTH_SHORT).show()
                 }
@@ -1132,6 +1122,11 @@ class MainActivity : Activity() {
     }
 
     private fun refreshStyles() {
+        styleModes.removeAllViews()
+        styleModes.addView(chipGrid(RioStyles.modes, 3, { RioStyles.mode(prefs) }) {
+            RioStyles.setMode(prefs, it)
+            refreshStyles()
+        })
         styleList.removeAllViews()
         val builtInCount = RioStyles.builtIn.size
         val all = RioStyles.all(prefs)
