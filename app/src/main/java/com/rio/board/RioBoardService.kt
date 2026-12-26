@@ -162,7 +162,12 @@ class RioBoardService : InputMethodService() {
         Theme("Puppy", "#F5EADB", "#FFFDF9", "#E6D0B1", "#9C5723", "#A8562A", "#DCBF98", "#3F2613", "#75533A", "#C28A4E"),
         Theme("Puppy Night", "#000000", "#17171C", "#0F0F13", "#D63A75", "#9A4FD0", "#34343E", "#FFFFFF", "#B9B9C6", "#FF8FAB"),
         // the default look: dark slate, no key boxes
-        Theme("Simple", "#263035", "#37444B", "#425058", "#2E9D92", "#2B857C", "#52636C", "#FFFFFF", "#B0BEC5", "#CFD8DC")
+        Theme("Simple", "#263035", "#37444B", "#425058", "#2E9D92", "#2B857C", "#52636C", "#FFFFFF", "#B0BEC5", "#CFD8DC"),
+        // ---- scenery live themes (LiveScenes.kt); keys are more see-through so the picture shows ----
+        Theme("Ocean Sunset", "#0A2542", "#47081A30", "#73081A30", "#D9663F", "#2F78D6", "#99467099", "#FFFFFF", "#FFE3C4", "#FFF1E0", LiveKind.OCEAN),
+        Theme("Sakura Night", "#2A1740", "#471A0B24", "#731A0B24", "#D63A75", "#8B4BE0", "#998A4A70", "#FFFFFF", "#FFD6E7", "#FFD9E6", LiveKind.SAKURA),
+        Theme("Beat Wave", "#0B0D16", "#40000000", "#70000000", "#B8791F", "#7563D8", "#99707070", "#FFFFFF", "#FFE0A8", "#FFF3C4", LiveKind.PULSE),
+        Theme("Fireflies", "#08202C", "#40021018", "#73021018", "#238A57", "#2F78D6", "#993A7060", "#FFFFFF", "#D6F5C8", "#E8FF6A", LiveKind.FIREFLY)
     )
 
     // base themes + the ones you publish from the admin web (RemoteConfig.kt)
@@ -172,7 +177,7 @@ class RioBoardService : InputMethodService() {
     private fun rebuildThemes() {
         if (!prefs.getBoolean("ui5", false)) {      // once: move to the simple look, the user can change it again
             prefs.edit().putBoolean("ui5", true)
-                .putInt("theme", baseThemes.size - 1).remove("theme_remote")
+                .putInt("theme", baseThemes.indexOfFirst { it.name == "Simple" }).remove("theme_remote")
                 .putInt("ktpl", 0).putInt("kdecor", 0)
                 .putBoolean("bgon", false).remove("bgname").remove("vbg")
                 .putBoolean("numrow", false).remove("pinned")
@@ -714,7 +719,9 @@ class RioBoardService : InputMethodService() {
         snow.type = EffectView.Type.values()[effectIdx]
         snow.natural = snowColorIdx == 0 && effectIdx != 0
         snow.base = if (snowMode == 2) 75 else 40
-        snow.running = snowMode != 0
+        // plain default snow would spoil the scenery themes; any effect the user picked still shows
+        val ownParticles = th.live?.isScene == true && effectIdx == 0 && snowColorIdx == 0
+        snow.running = snowMode != 0 && !ownParticles
         val lp = frame.layoutParams
         if (lp != null) {
             // keep the window inside the usable screen so the keyboard is not pushed down
@@ -2435,7 +2442,11 @@ class RioBoardService : InputMethodService() {
         val nb = baseThemes.size
         val hid = remoteCfg.hiddenThemes
         section("Classic", all.filter { it.index < nb && it.value.live == null && it.value.name !in hid })
-        section("Live themes (animated)", all.filter { it.index < nb && it.value.live != null && it.value.name !in hid })
+        // scenery first; a few older ones are no longer listed (they still work if already chosen)
+        val retired = setOf("Aurora", "Lava", "Neon", "Matrix", "RGB")
+        section("Live themes (animated)", all.filter {
+            it.index < nb && it.value.live != null && it.value.name !in hid && (it.value.name !in retired || it.index == themeIdx)
+        }.sortedByDescending { it.value.live?.isScene == true })
         if (themes.size > nb) section("New from RIO", all.filter { it.index >= nb })
         root.addView(panelBody(grid))
     }
@@ -3100,6 +3111,7 @@ class RioBoardService : InputMethodService() {
 
     /** Light keyboard "tick" on key touch. */
     private fun keyTick(v: View) {
+        LiveBgDrawable.tap()
         if (haptic) Haptics.buzz(this, hapticLevel, v)
         if (soundLevel > 0) {
             try {

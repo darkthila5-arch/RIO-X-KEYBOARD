@@ -20,7 +20,10 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
 
-enum class LiveKind { AURORA, GALAXY, LAVA, NEON, WAVES, MATRIX, RGB, LOVE }
+enum class LiveKind { AURORA, GALAXY, LAVA, NEON, WAVES, MATRIX, RGB, LOVE, OCEAN, SAKURA, PULSE, FIREFLY }
+
+/** The themes drawn by [LiveScenes]; they bring their own particles. */
+val LiveKind.isScene: Boolean get() = this >= LiveKind.OCEAN
 
 /**
  * Animated keyboard background ("live theme"). Pure drawing code, ~30 fps,
@@ -32,9 +35,17 @@ class LiveBgDrawable(
     private val animate: Boolean = true
 ) : Drawable() {
 
-    private companion object {
-        const val TAU = 6.2831855f
+    companion object {
+        private const val TAU = 6.2831855f
+        private var lastTap = 0L
+
+        /** Called on every key press so the scenery waves can jump with the typing. */
+        fun tap() {
+            lastTap = SystemClock.uptimeMillis()
+        }
     }
+
+    private val scenes = if (kind.isScene) LiveScenes(kind, d) else null
 
     private val t0 = SystemClock.uptimeMillis()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -114,7 +125,7 @@ class LiveBgDrawable(
                 head = FloatArray(cols) { if (moving) -rnd.nextFloat() * h else rnd.nextFloat() * h * 1.5f }
                 speed = FloatArray(cols) { (60f + rnd.nextFloat() * 120f) * d }
             }
-            else -> {}
+            else -> scenes?.resize(w, h)
         }
     }
 
@@ -149,12 +160,14 @@ class LiveBgDrawable(
             LiveKind.MATRIX -> drawMatrix(c, t)
             LiveKind.RGB -> drawRgb(c, t)
             LiveKind.LOVE -> drawLove(c, t)
+            else -> scenes?.draw(c, t, if (moving) LiveScenes.energy(SystemClock.uptimeMillis() - lastTap) else 0f)
         }
         // darken a little so the letters stay readable on the bright themes
         val dim = when (kind) {
             LiveKind.RGB -> 0x66
             LiveKind.LAVA, LiveKind.NEON -> 0x52
             LiveKind.AURORA -> 0x33
+            LiveKind.OCEAN, LiveKind.SAKURA -> 0x24
             else -> 0x1A
         }
         p.reset()
