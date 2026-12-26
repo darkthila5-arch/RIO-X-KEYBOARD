@@ -741,21 +741,13 @@ class MainActivity : Activity() {
     private fun toolbarCard(): View {
         toolPicker = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         refreshToolPicker()
-        val all = Switch(this).apply {
-            text = "Show the other tools at the end of the bar"
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            isChecked = ToolCatalog.showAll(prefs)
-            layoutParams = lp(top = 10)
-            setOnCheckedChangeListener { _, on -> prefs.edit().putBoolean("bar_all", on).apply() }
-        }
         return card(
             title("\uD83E\uDDF0  Keyboard toolbar"),
             note(
                 "Tap the tools you want on the top bar of the keyboard. The number shows the order. " +
-                    "Tap again to remove. Swipe the bar sideways on the keyboard to see them all. Changes work the next time the keyboard opens."
+                    "Tap again to remove. You can choose up to six; all the others are behind the menu button on the keyboard. Changes work the next time the keyboard opens."
             ),
-            toolPicker, all,
+            toolPicker,
             btn("Reset to default", false) {
                 ToolCatalog.save(prefs, ToolCatalog.defaults)
                 refreshToolPicker()
@@ -795,8 +787,8 @@ class MainActivity : Activity() {
                                     return@setOnClickListener
                                 }
                                 now.remove(it0.id)
-                            } else if (now.size >= 30) {
-                                Toast.makeText(this@MainActivity, "Maximum 30 tools", Toast.LENGTH_SHORT).show()
+                            } else if (now.size >= ToolCatalog.MAX) {
+                                Toast.makeText(this@MainActivity, "The bar holds 6 tools. Remove one first.", Toast.LENGTH_SHORT).show()
                                 return@setOnClickListener
                             } else now.add(it0.id)
                             ToolCatalog.save(prefs, now)

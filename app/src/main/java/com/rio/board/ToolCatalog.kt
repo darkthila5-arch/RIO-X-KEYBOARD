@@ -62,20 +62,20 @@ object ToolCatalog {
         prefs.edit().putString("tools_off", ids.joinToString(",")).apply()
     }
 
-    val defaults = listOf("singlish", "emoji", "sticker", "clip", "fonts", "voice")
+    /** How many tools fit on the top bar. */
+    const val MAX = 6
+
+    val defaults = listOf("singlish", "sticker", "emoji", "clip", "theme", "voice")
 
     private val valid: Set<String> by lazy { groups.flatMap { g -> g.second.map { it.id } }.toSet() }
 
     /** Tools currently chosen for the bar, in order. */
     fun load(prefs: SharedPreferences): MutableList<String> {
         val raw = prefs.getString("pinned", null)?.split(",")?.filter { it in valid }?.distinct()?.toMutableList()
-        return if (raw.isNullOrEmpty()) defaults.toMutableList() else raw
+        return if (raw.isNullOrEmpty()) defaults.toMutableList() else raw.take(MAX).toMutableList()
     }
 
     fun save(prefs: SharedPreferences, ids: List<String>) {
         prefs.edit().putString("pinned", ids.joinToString(",")).apply()
     }
-
-    /** true = after your chosen tools, the rest of the tools follow at the end of the bar (swipe to reach them). */
-    fun showAll(prefs: SharedPreferences) = prefs.getBoolean("bar_all", true)
 }

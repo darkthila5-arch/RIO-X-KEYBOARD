@@ -160,7 +160,9 @@ class RioBoardService : InputMethodService() {
         Theme("Love Wave", "#2E1028", "#99421536", "#B0601C4A", "#FF4D8D", "#B84DFF", "#CC9A3A78", "#FFFFFF", "#F5A9CC", "#FFE0EE", LiveKind.LOVE),
         Theme("Blossom", "#FFF4F7", "#FFFFFF", "#F9D5E0", "#E8467C", "#9B6BE8", "#F4B8CB", "#3A1F2B", "#A8667D", "#F48FB1"),
         Theme("Puppy", "#FFF6E9", "#FFFFFF", "#F3D9B8", "#C9773B", "#E89A5B", "#EBC496", "#4A2C17", "#9A7456", "#D9A066"),
-        Theme("Puppy Night", "#000000", "#101014", "#1C1C22", "#FF5C8A", "#B84DFF", "#33333D", "#FFFFFF", "#B9B9C6", "#FF8FAB")
+        Theme("Puppy Night", "#000000", "#101014", "#1C1C22", "#FF5C8A", "#B84DFF", "#33333D", "#FFFFFF", "#B9B9C6", "#FF8FAB"),
+        // the default look: dark slate, no key boxes
+        Theme("Simple", "#263035", "#37444B", "#425058", "#4DB6AC", "#4DB6AC", "#52636C", "#FFFFFF", "#B0BEC5", "#CFD8DC")
     )
 
     // base themes + the ones you publish from the admin web (RemoteConfig.kt)
@@ -168,14 +170,16 @@ class RioBoardService : InputMethodService() {
     private var remoteCfg: RemoteConfig.Data = RemoteConfig.empty
 
     private fun rebuildThemes() {
-        if (!prefs.getBoolean("ui4", false)) {      // once: carved keys on the dark theme
-            prefs.edit().putBoolean("ui4", true).putBoolean("ui3", true).putInt("theme", baseThemes.size - 1)
-                .putInt("kdecor", 8).remove("theme_remote").apply()
-            keyDecor = 8
-        }
-        if (!prefs.getBoolean("ui3", false)) {      // once: move to the new look, the user can change it again
-            prefs.edit().putBoolean("ui3", true).putInt("theme", baseThemes.size - 1)
-                .remove("theme_remote").remove("pinned").apply()
+        if (!prefs.getBoolean("ui5", false)) {      // once: move to the simple look, the user can change it again
+            prefs.edit().putBoolean("ui5", true)
+                .putInt("theme", baseThemes.size - 1).remove("theme_remote")
+                .putInt("ktpl", 0).putInt("kdecor", 0)
+                .putBoolean("bgon", false).remove("bgname").remove("vbg")
+                .putBoolean("numrow", false).remove("pinned")
+                .putInt("effect", 0).putInt("snow", 1).putInt("lastsnow", 1).putInt("snowcol", 0)
+                // keeps the current published effect defaults from undoing this; newer ones still apply
+                .putInt("defaults_rev", maxOf(2, prefs.getInt("defaults_rev", 0)))
+                .apply()
         }
         themes = baseThemes + remoteCfg.themes.map {
             Theme(it.name, it.c[0], it.c[1], it.c[2], it.c[3], it.c[4], it.c[5], it.c[6], it.c[7], it.c[8])
@@ -292,7 +296,6 @@ class RioBoardService : InputMethodService() {
     private var toolbarX = 0
     private var clearArmed = false
     private var toolsPinned = false
-    private var barScrollX = 0            // remembered scroll position of the swipeable tool bar
     private var barMsg: String? = null     // short message shown in the top bar (word count etc.)
     private var suggestions: List<String> = emptyList()
     private val clips = ArrayList<String>()
@@ -401,7 +404,7 @@ class RioBoardService : InputMethodService() {
         swipeOn = prefs.getBoolean("swipe", true)
         autoCorrect = prefs.getBoolean("autocorrect", true)
         nextWordOn = prefs.getBoolean("nextword", true)
-        numberRow = prefs.getBoolean("numrow", true)
+        numberRow = prefs.getBoolean("numrow", false)
         popupsOn = prefs.getBoolean("popups", true)
         oneHand = prefs.getInt("onehand", 0).coerceIn(0, 2)
         widthPct = prefs.getInt("widthpct", 100).coerceIn(50, 100)
@@ -862,7 +865,7 @@ class RioBoardService : InputMethodService() {
     )
 
     private val toolGroups = listOf("Input", "Text & tools", "Edit", "Cursor", "Look & extras")
-    private val defaultPinned = listOf("emoji", "singlish", "clip", "sticker", "voice")
+    private val defaultPinned = ToolCatalog.defaults
     private var pinned = ArrayList<String>(defaultPinned)
 
     private val allTools: List<Tool> by lazy {
@@ -873,7 +876,7 @@ class RioBoardService : InputMethodService() {
         listOf(
             // 0 input
             ic("paste", "Paste", 0, IconView.Kind.CLIPBOARD) { pasteNow() },
-            ic("clip", "Clipboard", 0, IconView.Kind.HISTORY, { panel == Panel.CLIPBOARD }) { togglePanel(Panel.CLIPBOARD) },
+            ic("clip", "Clipboard", 0, IconView.Kind.CLIPBOARD, { panel == Panel.CLIPBOARD }) { togglePanel(Panel.CLIPBOARD) },
             ic("emoji", "Emoji", 0, IconView.Kind.EMOJI, { panel == Panel.EMOJI }) { togglePanel(Panel.EMOJI) },
             ic("sticker", "Stickers & GIFs", 0, IconView.Kind.STICKER, { panel == Panel.MAKER }) { togglePanel(Panel.MAKER) },
             ic("lang", "Language (tap to change)", 0, IconView.Kind.GLOBE) { cycleLanguage() },
@@ -947,7 +950,7 @@ class RioBoardService : InputMethodService() {
             ?.filter { toolById(it) != null }?.distinct()?.toMutableList() ?: mutableListOf()
         if (raw.isEmpty()) raw.addAll(defaultPinned.filter { toolById(it) != null })
         if (raw.isEmpty()) raw.addAll(toolList.take(6).map { it.id })       // everything chosen is switched off: never leave the bar empty
-        pinned = ArrayList(raw.take(30))      // chosen in the app (Typing -> Keyboard toolbar) or dragged here
+        pinned = ArrayList(raw.take(ToolCatalog.MAX))      // chosen in the app (Typing -> Keyboard toolbar) or dragged here
     }
 
     private fun savePinned() {
@@ -969,7 +972,7 @@ class RioBoardService : InputMethodService() {
             fl.addView(iv, FrameLayout.LayoutParams(sz, sz, Gravity.CENTER))
         } else {
             fl.addView(TextView(this).apply {
-                text = t.text
+                text = if (t.id == "singlish") (if (singlishOn) "සිං" else "En") else t.text
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, t.textSp * (0.6f + sizeDp / 95f))
                 typeface = Typeface.DEFAULT_BOLD
@@ -1098,44 +1101,11 @@ class RioBoardService : InputMethodService() {
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     }
 
-    /**
-     * Normal top bar: swipe sideways to reach EVERY tool (your pinned 6 come first),
-     * the expand button stays fixed on the right.
-     */
+    /** Normal top bar: the menu button, then the (up to six) tools the user chose. */
     private fun swipeToolbar(bar: LinearLayout, circle: Int): View {
-        val total = if (::root.isInitialized && root.width > 0) root.width else resources.displayMetrics.widthPixels
-        val slotW = (total - dp(8)) / 7
-        val ordered = ArrayList<Tool>()
-        pinned.forEach { id -> toolById(id)?.let { ordered.add(it) } }
-        if (prefs.getBoolean("bar_all", true)) toolList.forEach { t -> if (ordered.none { it.id == t.id }) ordered.add(t) }
-
-        val strip = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        ordered.forEach { t ->
-            val slot = FrameLayout(this).apply {
-                isClickable = true
-                setOnClickListener {
-                    feedback(it)
-                    runTool(t)
-                }
-            }
-            slot.addView(toolCircle(t, circle, t.active()), FrameLayout.LayoutParams(dp(circle), dp(circle), Gravity.CENTER))
-            strip.addView(slot, LinearLayout.LayoutParams(slotW, ViewGroup.LayoutParams.MATCH_PARENT))
-        }
-        val sv = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isFillViewport = false
-            addView(strip, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            setOnScrollChangeListener { _, x, _, _, _ -> barScrollX = x }
-            post { scrollTo(barScrollX, 0) }
-        }
-        bar.addView(sv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 6f))
-
         val toggle = FrameLayout(this).apply {
             isClickable = true
+            contentDescription = "All tools"
             setOnClickListener {
                 feedback(it)
                 flushSinglish()
@@ -1151,6 +1121,19 @@ class RioBoardService : InputMethodService() {
         val sz = dp(32)
         toggle.addView(iv, FrameLayout.LayoutParams(sz, sz, Gravity.CENTER))
         bar.addView(toggle, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+
+        pinned.mapNotNull { toolById(it) }.take(ToolCatalog.MAX).forEach { t ->
+            val slot = FrameLayout(this).apply {
+                isClickable = true
+                contentDescription = t.label
+                setOnClickListener {
+                    feedback(it)
+                    runTool(t)
+                }
+            }
+            slot.addView(toolCircle(t, circle, t.active()), FrameLayout.LayoutParams(dp(circle), dp(circle), Gravity.CENTER))
+            bar.addView(slot, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        }
         return bar
     }
 
@@ -1360,6 +1343,36 @@ class RioBoardService : InputMethodService() {
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), shape(th.pressed))
             addState(intArrayOf(), shape(color))
+        }
+    }
+
+    /** Simple theme: letters have no box; space is a pill, enter a circle, shift-on is tinted. */
+    private fun flatBg(k: Key): Drawable {
+        fun pill(c: Int) = GradientDrawable().apply {
+            cornerRadius = dp(10).toFloat()
+            setColor(c)
+        }
+        fun circle(c: Int) = object : Drawable() {
+            private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = c }
+            override fun draw(canvas: Canvas) {
+                val b = bounds
+                canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), minOf(b.width(), b.height()) / 2f, p)
+            }
+            override fun setAlpha(alpha: Int) { p.alpha = alpha }
+            override fun setColorFilter(f: android.graphics.ColorFilter?) { p.colorFilter = f }
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        }
+        val enter = k.style == Style.ACCENT
+        val rest = when {
+            enter -> circle(th.special)
+            k.space -> pill(th.special)
+            k.style == Style.ACTIVE -> pill(th.active)
+            else -> pill(Color.TRANSPARENT)
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), if (enter) circle(th.pressed) else pill(th.pressed))
+            addState(intArrayOf(), rest)
         }
     }
 
@@ -3161,7 +3174,12 @@ class RioBoardService : InputMethodService() {
             tv.letterSpacing = 0.2f
             tv.typeface = Typeface.DEFAULT_BOLD
         }
-        tv.background = keyBg(
+        val flat = th.name == "Simple" && keyTpl == 0 && keyDecor == 0
+        if (flat && k.space) {
+            tv.letterSpacing = 0f
+            tv.typeface = Typeface.DEFAULT
+        }
+        tv.background = if (flat) flatBg(k) else keyBg(
             when (k.style) {
                 Style.NORMAL -> th.key
                 Style.SPECIAL -> th.special
@@ -4878,7 +4896,11 @@ class RioBoardService : InputMethodService() {
     private fun styled(s: String): String =
         if (fontStyle == 0 || singlishOn || passwordField || s.length != 1) s else Fonts.convert(s[0], fontStyle)
 
-    private fun spaceLabel(): String = if (siMode) Languages.nativeName(layoutKind) + " \u00B7 RIO BOARD" else "RIO BOARD"
+    private fun spaceLabel(): String = when {
+        siMode -> Languages.nativeName(layoutKind)
+        singlishOn -> "Singlish"
+        else -> "English"
+    }
 
     // ---------- RIO STYLES (decoration in front of every word) ----------
     private fun loadRioStyles() {
